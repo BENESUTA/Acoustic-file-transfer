@@ -12,7 +12,7 @@ rmSync('dist',{recursive:true,force:true});mkdirSync('dist')
 // Our source uses only static named imports and named declaration exports.
 // Keep each module in its own closure. Refuse unsupported syntax rather than eval.
 function bundle(entry) {
-  const seen=new Map(), chunks=[]
+  const seen=new Map(), exportsById=new Map(), chunks=[]
   function build(path) {
     if(seen.has(path))return seen.get(path)
     const id='module'+seen.size
@@ -20,9 +20,16 @@ function bundle(entry) {
     const keys=[]
     const body=read(path)
       .replace(/^import\s+(\{[^}]+\})\s+from\s+['"](.+)['"]$/gm,(_,names,file)=>
-        'const '+names+'='+build(resolve(dirname(path),file)))
+        {
+          const child=build(resolve(dirname(path),file))
+          for(const name of names.slice(1,-1).split(',').map(s=>s.trim())) {
+            if(!exportsById.get(child)?.includes(name))throw Error('Missing bundled export '+name+' from '+file)
+          }
+          return 'const '+names+'='+child
+        })
       .replace(/^export ((?:async )?(?:function|const|class) ([\w$]+))/gm,(_,decl,key)=>{keys.push(key);return decl})
     if (/^(?:import|export) /m.test(body))throw Error('Unsupported syntax in '+path)
+    exportsById.set(id,keys)
     chunks.push('// '+relative('src',path)+'\nconst '+id+'=(()=>{\n'+body+'\nreturn {'+keys.join(',')+'}\n})()')
     return id
   }

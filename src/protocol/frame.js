@@ -1,7 +1,8 @@
 import {crc32} from './coding.js'
 
 export const T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})
-export const BLOCK=128, LIMIT=32*1024*1024
+export const BLOCK=128
+export const LIMIT=32*1024*1024
 export const viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)
 export const equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])
 export const hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')

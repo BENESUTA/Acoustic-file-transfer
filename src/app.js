@@ -4,6 +4,7 @@ import {profiles,band,baud,rawRate} from './modem/ofdm.js'
 import {SoundPort,audioError,delay} from './audio/port.js'
 import {showPreview,clearPreview} from './preview/preview.js'
 import {$,Display,icons,size,duration} from './ui/display.js'
+import {fileSource} from './ui/file-source.js'
 import {settings,actualSettings,configure,deviceList} from './ui/settings.js'
 
 icons()
@@ -194,7 +195,7 @@ async function open(j) {
 }
 async function begin(test=false) {
   if(job)return
-  if(!test && tx && !file) {$('file').click();return}
+  if(!test && tx && !file) {openSource();return}
   notify()
   const j=job={s:settings(),rx:new Receiver(),test,queue:Promise.resolve()}
   j.port=new SoundPort(j.s,m=>receivedFrame(j,m),e=>fail(j,e),s=>{if(j===job)show('resumeAudio',s!=='running')})
@@ -263,7 +264,8 @@ async function begin(test=false) {
 }
 $('send').onclick=()=>switchView(true)
 $('receive').onclick=()=>switchView(false)
-$('drop').onclick=()=>$('file').click()
+const openSource=fileSource(choose)
+$('drop').onclick=openSource
 $('file').onchange=()=>{choose($('file').files[0]);$('file').value=''}
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
 $('drop').ondragleave=()=>$('drop').classList.remove('over')

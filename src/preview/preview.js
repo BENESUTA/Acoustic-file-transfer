@@ -15,7 +15,7 @@ export function clearPreview() {
   urls.forEach(url=>URL.revokeObjectURL(url))
   urls=[]
 }
-export function detect(bytes,name) {
+export function detect(bytes,name,mime='') {
   const starts=(...a)=>a.every((v,i)=>bytes[i]===v)
   const ascii=(s,i=0)=>[...s].every((v,j)=>bytes[i+j]===v.charCodeAt(0))
   if (/\.(html?|xhtml|svg|xml|[cm]?js|ts|css|py|json|csv|txt|log|md|yml|yaml|sh|php)$/i.test(name)) return 'text/plain'
@@ -26,11 +26,11 @@ export function detect(bytes,name) {
   if (ascii('RIFF') && ascii('WAVE',8)) return 'audio/wav'
   if (ascii('ftyp',4)) {
     if (ascii('avif',8) || ascii('avis',8)) return 'image/avif'
-    return ascii('M4A ',8)?'audio/mp4':'video/mp4'
+    return ascii('M4A ',8) || /\.m4a$/i.test(name)?'audio/mp4':'video/mp4'
   }
   if (ascii('OggS')) return 'audio/ogg'
   if (ascii('ID3') || (bytes[0]===255 && (bytes[1]&0xe0)===0xe0)) return 'audio/mpeg'
-  if (starts(26,69,223,163)) return 'video/webm'
+  if (starts(26,69,223,163)) return /^audio\/webm(?:;|$)/i.test(mime)?'audio/webm':'video/webm'
   if (ascii('%PDF-')) return 'application/pdf'
   return ''
 }
@@ -47,7 +47,7 @@ export async function showPreview(meta,bytes) {
   $('resultName').textContent=meta.name+' · '+size(meta.size)+' · '+meta.mime
   $('hash').textContent='SHA-256 '+hex(meta.hash)
   $('save').href=local(blob); $('save').download=meta.name
-  const type=detect(bytes,meta.name)
+  const type=detect(bytes,meta.name,meta.mime)
   const zone=$('preview')
   const fallback='この形式はプレビューできません。保存して開いてください。'
   if (type==='text/plain'||(!type && /^text\//i.test(meta.mime))) {

@@ -1,3 +1,4 @@
+import {checkRecording} from './record-browser.js'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
 import {readFileSync,existsSync} from 'node:fs'
@@ -50,6 +51,8 @@ try {
       await page.evaluate(a=>window.playFixture(a),Array.from(samples))
       await page.waitForSelector('#save:visible')
       assert.equal(await page.textContent('#preview pre'),b.toString())
+      await page.click('#send')
+      await checkRecording(page,samples)
       assert.deepEqual(errors,[])
       console.log('PASS',engine.name(),browser.version(),await page.textContent('#actual'))
     }catch(e) {
@@ -72,6 +75,8 @@ function fixture() {
   }
   console.log('Installing virtual input',!!navigator.mediaDevices)
   Object.defineProperty(Object.getPrototypeOf(navigator.mediaDevices),'getUserMedia',{value:async()=>{
+    if(!context || context.state==='closed')context=new window.AudioContext()
+    await context.resume()
     console.log('Virtual mic requested',context.state)
     const virtual=context.createMediaStreamDestination()
     window.playFixture=samples=>{

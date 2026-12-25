@@ -1,3 +1,4 @@
+import {checkRecording} from './record-browser.js'
 import {duplex} from './duplex.js'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
@@ -93,7 +94,9 @@ try {
   await page.click('#options .primary')
   await page.selectOption('#mode','normal')
   await page.selectOption('#link','one')
-  await page.setInputFiles('#file',{name:'bytes.bin',mimeType:'application/octet-stream',buffer:Buffer.from(Array.from({length:256},(_,i)=>i))})
+  await page.click('#drop')
+  const [picker]=await Promise.all([page.waitForEvent('filechooser'),page.click('#sourceBrowse')])
+  await picker.setFiles({name:'bytes.bin',mimeType:'application/octet-stream',buffer:Buffer.from(Array.from({length:256},(_,i)=>i))})
   await label(page,'pick','bytes.bin')
   await page.click('#start')
   await label(page,'state','送信中')
@@ -105,6 +108,7 @@ try {
   await page.reload()
   await label(page,'offline','オフライン対応')
   console.log('PASS service worker under project subpath, offline reload')
+  await checkRecording(page)
   await checkInput(page)
   await context.setOffline(false)
   if (!publicURL) {
