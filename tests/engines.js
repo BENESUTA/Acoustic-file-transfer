@@ -11,6 +11,14 @@ const mime={'.js':'text/javascript','.css':'text/css','.html':'text/html; charse
 const server=createServer((req,res)=>{
   const url=new URL(req.url,'http://localhost').pathname
   const file=url.slice(prefix.length)||'index.html'
+  if (file==='fixture.js') {
+    res.writeHead(200,{'content-type':'text/javascript'});res.end('('+fixture.toString()+')()');return
+  }
+  if (file==='index.html') {
+    res.writeHead(200,{'content-type':mime['.html']})
+    res.end(readFileSync('dist/index.html','utf8').replace('<script defer','<script src="./fixture.js"></script><script defer'))
+    return
+  }
   if(!url.startsWith(prefix)||!/^[-.\w]+$/.test(file)||!mime[extname(file)]||!existsSync('dist/'+file)){
     res.writeHead(404).end();return
   }
@@ -32,26 +40,7 @@ try {
     page.setDefaultTimeout(18000)
     try {
       // A generated MediaStream substitutes for a hardware microphone.
-      await page.addInitScript(()=>{
-        const Original=window.AudioContext
-        let context
-        window.AudioContext=class extends Original {
-          constructor(opts){super(opts);context=this}
-        }
-        Object.defineProperty(navigator.mediaDevices,'getUserMedia',{value:async()=>{
-          const virtual=context.createMediaStreamDestination()
-          window.playFixture=samples=>{
-            const audio=context.createBuffer(1,samples.length,24000)
-            audio.copyToChannel(Float32Array.from(samples),0)
-            const source=context.createBufferSource()
-            source.buffer=audio
-            source.loop=true
-            source.connect(virtual)
-            source.start()
-          }
-          return virtual.stream
-        }})
-      })
+      page.on('console',m=>console.log(engine.name(),m.text().slice(0,210)))
       const res=await page.goto('http://127.0.0.1:'+server.address().port+prefix)
       assert.equal(res.status(),200)
       await page.waitForFunction(()=>document.getElementById('offline').classList.contains('ready'))
@@ -70,3 +59,30 @@ try {
     }finally{await browser.close()}
   }
 } finally {server.close()}
+
+function fixture() {
+  const Original=window.AudioContext
+  let context
+  window.AudioContext=class extends Original {
+    constructor(opts) {
+      super(opts);context=this
+      console.log('AudioContext',this.state)
+      this.addEventListener('statechange',()=>console.log('State',this.state))
+    }
+  }
+  console.log('Installing virtual input',!!navigator.mediaDevices)
+  Object.defineProperty(Object.getPrototypeOf(navigator.mediaDevices),'getUserMedia',{value:async()=>{
+    console.log('Virtual mic requested',context.state)
+    const virtual=context.createMediaStreamDestination()
+    window.playFixture=samples=>{
+      const audio=context.createBuffer(1,samples.length,24000)
+      audio.copyToChannel(Float32Array.from(samples),0)
+      const source=context.createBufferSource()
+      source.buffer=audio
+      source.loop=true
+      source.connect(virtual)
+      source.start()
+    }
+    return virtual.stream
+  }})
+}

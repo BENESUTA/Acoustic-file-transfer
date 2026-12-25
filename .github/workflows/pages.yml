@@ -50,7 +50,13 @@ jobs:
       - run: npm ci && npm run build
       - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
       - run: npx --no-install playwright install --with-deps firefox webkit
-      - run: node tests/engines.js
+      - name: Provide a virtual speaker and test browser engines
+        run: |
+          sudo apt-get install -y -qq pulseaudio
+          pulseaudio --start --exit-idle-time=-1
+          pactl load-module module-null-sink sink_name=sonora
+          pactl set-default-sink sonora
+          node tests/engines.js
   deploy:
     needs: [test, compatibility]
     if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
