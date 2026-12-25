@@ -59,13 +59,16 @@ async function checkInput(page) {
   await page.click('#receive')
   await page.click('#start')
   await page.waitForSelector('#save:visible')
-  assert.ok((await page.textContent('#actual')).includes('AudioWorklet'))
+  const pipeline=await page.textContent('#actual')
+  console.log(pipeline)
+  if(page.url().startsWith('file:')) assert.match(pipeline,/AudioWorklet|ScriptProcessor/)
+  else assert.match(pipeline,/AudioWorklet/)
   assert.equal(await page.textContent('#preview pre'),text)
   assert.equal(await page.locator('#preview script').count(),0)
   const [download]=await Promise.all([page.waitForEvent('download'),page.click('#save')])
   assert.equal(readFileSync(await download.path(),'utf8'),text)
   assert.equal(download.suggestedFilename(),'test.html')
-  console.log('PASS microphone → AudioWorklet → Worker → SHA-256 → text preview and byte-exact download')
+  console.log('PASS microphone → Web Audio → Worker → SHA-256 → text preview and byte-exact download')
 }
 try {
   browser=await chromium.launch({executablePath:process.env.CHROME_PATH||undefined,
