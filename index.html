@@ -1,0 +1,162 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f7fc">
+<meta name="description" content="スピーカーとマイクだけでファイルを送受信。端末の中で音声とファイルを処理します。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; worker-src 'self' blob:; style-src 'self'; img-src 'self' blob: data:; media-src blob:; connect-src 'self'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Sonora — 音波ファイル転送</title>
+<link rel="icon" href="./icon.svg">
+<link rel="manifest" href="./app.webmanifest">
+<link rel="stylesheet" href="./style.css">
+<script defer src="./app.js"></script>
+</head>
+<body>
+<header><div class="wrap nav">
+  <div class="brand"><svg viewBox="0 0 46 40" fill="none" aria-hidden="true"><path d="M3 18v5 M11 11v19 M19 4v32 M27 9v22 M35 14v12 M43 18v4" stroke="currentColor" stroke-width="4.9" stroke-linecap="round"/></svg>Sonora</div>
+  <span class="tagline">音波ファイル転送</span>
+  <div class="tools">
+    <span id="offline" class="chip" role="status">準備中</span>
+    <button id="help" class="tool" aria-label="使い方"><i data-icon="help"></i><span>使い方</span></button>
+    <button id="settings" class="tool" aria-label="設定"><i data-icon="gear"></i><span>設定</span></button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><h1 id="heading">ファイルを送信</h1><p id="instruction">相手の端末で「受信を開始」を押してから、送信を始めてください。</p></div>
+    <nav aria-label="転送方向">
+      <button id="send" aria-pressed="true"><i data-icon="up"></i>送信</button>
+      <button id="receive" aria-pressed="false"><i data-icon="down"></i>受信</button>
+    </nav>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <button id="resumeAudio" class="sub" hidden>音声処理を再開</button>
+  <div class="layout">
+    <section class="panel transfer">
+      <input id="file" type="file" hidden>
+      <button class="drop" id="drop">
+        <span class="art" aria-hidden="true">
+          <svg viewBox="0 0 176 100" fill="none">
+            <defs><linearGradient id="paper" x2="0.3" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e1edff"/></linearGradient></defs>
+            <g stroke-linecap="round" stroke="#91b6ff" stroke-width="3.6"><path d="M7 53v4m8-9v14m8-23v32m8-27v22m8-28v34m8-24v14m82-13v14m8-25v34m8-28v22m8-27v32m8-23v14m8-9v4"/></g>
+            <path d="M60 20Q60 13 67 13H99L116 31V79Q116 87 109 87H67Q60 87 60 79Z" fill="#cddfff" transform="rotate(-12 88 50)"/>
+            <path d="M62 16Q62 9 69 9H98L118 29V79Q118 86 111 86H69Q62 86 62 79Z" fill="url(#paper)" stroke="#6d9cff" stroke-width="2.2"/>
+            <path d="M98 10V24Q98 29 103 29H117" stroke="#6d9cff" stroke-width="2.2" fill="#d3e4ff"/>
+            <path d="M90 69V40M78 52L90 40L102 52" stroke="#2864f5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <strong id="pick">ファイルを選択</strong>
+        <span id="dropText">またはここにドラッグ＆ドロップ</span>
+        <small id="fileInfo">すべてのファイル形式に対応 · 最大 32 MiB</small>
+      </button>
+      <div class="drop" id="listen" hidden>
+        <span class="mic"><i data-icon="mic"></i></span><strong id="rxName">受信準備</strong>
+        <span id="rxInfo">マイクを相手のスピーカーに向けてください。</span>
+        <small id="rxDetail">通信モードは自動で認識します</small>
+      </div>
+      <div class="fields" id="txFields">
+        <label>通信モード<select id="mode"><option value="auto">自動最適化</option><option value="robust">安定</option><option value="normal">標準</option><option value="rapid">高速</option><option value="turbo">最高速</option><option value="custom">カスタム</option></select></label>
+        <label>通信方式<select id="link"><option value="two">双方向（自動再送）</option><option value="one">一方向（繰り返し）</option></select></label>
+      </div>
+      <div class="fields" id="rxFields" hidden>
+        <label>入力マイク<select id="input"><option value="">既定のマイク</option></select></label>
+        <label>応答<select id="reply"><option value="yes">自動で応答</option><option value="no">受信のみ</option></select></label>
+      </div>
+      <div class="actions">
+        <button class="primary" id="start"><i data-icon="plane"></i><span>送信を開始</span></button>
+        <button class="sub" id="pause" hidden>一時停止</button>
+        <button class="stop" id="stop" hidden><i data-icon="stop"></i>停止</button>
+      </div>
+      <p id="hint" class="hint"><i data-icon="volume"></i><span>通信音が鳴ります。音量は小さめから調整してください。</span></p>
+    </section>
+    <div class="side">
+      <section class="monitor">
+        <div class="row"><h2><i data-icon="wave"></i>信号モニター</h2><span id="state" class="state">待機中</span></div>
+        <div id="scope"><canvas id="graph" aria-label="信号グラフ"></canvas></div>
+        <div class="monitorFoot">
+          <select id="plot" aria-label="グラフの種類">
+            <option value="wave">波形</option><option value="spectrum">スペクトル</option><option value="waterfall">スペクトログラム</option><option value="iq">コンスタレーション</option><option value="speed">転送速度</option><option value="off">表示オフ</option>
+          </select>
+          <span id="level">−− dBFS</span><span id="snr">SNR −− dB</span>
+        </div>
+      </section>
+      <section class="panel progress">
+        <div class="row"><h2>転送状況</h2><span id="percent">0%</span></div>
+        <progress id="progress" value="0" max="1" aria-label="転送進捗"></progress>
+        <div class="row sizes"><span id="amount">0 B / 0 B</span><span id="status" role="status">ファイル未選択</span></div>
+        <div class="stats">
+          <div><span>実効速度</span><b id="speed">—</b></div>
+          <div><span>残り時間</span><b id="eta">—</b></div>
+          <div><span id="retryLabel">再送回数</span><b id="retries">0 回</b></div>
+        </div>
+        <details id="detail"><summary>通信の詳細</summary><dl id="details"></dl></details>
+      </section>
+    </div>
+  </div>
+  <section class="panel result" id="result" hidden>
+    <div class="row"><h2><i data-icon="check"></i>受信完了・SHA-256 一致</h2><a class="primary" id="save" download><i data-icon="down"></i>保存</a></div>
+    <p id="resultName"></p><small id="hash"></small>
+    <div id="preview"></div>
+  </section>
+  <footer><span><i data-icon="shield"></i>ファイルと音声は端末内で処理されます。通信音は周囲でも受信でき、暗号化されません。</span><a href="https://github.com/BENESUTA/Acoustic-file-transfer" target="_blank" rel="noopener noreferrer">GitHub <i data-icon="external"></i></a></footer>
+</main>
+<dialog id="guide">
+  <div class="row"><h2>Sonora の使い方</h2><button aria-label="閉じる" class="close"><i data-icon="x"></i></button></div>
+  <ol>
+    <li><b>2 台でこのページを開く</b><p>静かな場所で端末を近づけ、スピーカーとマイクを向かい合わせます。イヤホンは外し、画面を開いたままにします。</p></li>
+    <li><b>相手が「受信」を選ぶ</b><p>「受信を開始」を押してマイクを許可します。自動応答では確認音が鳴ります。</p></li>
+    <li><b>ファイルを選んで送信</b><p>まず小さなテキストで試してください。双方向では送信側にもマイク許可が必要です。通信が不安定なら安定モードに変更してください。</p></li>
+    <li><b>受信完了後に保存</b><p>SHA-256 が一致すると保存できます。一方向では送信側から成功を確認できません。相手が「受信のみ」を選んだときは一方向を使ってください。</p></li>
+  </ol>
+  <p>初回は「オフライン対応」の表示を待つと、次回からネット接続なしで開けます。通信は暗号化されません。機密情報の送信は避けてください。</p>
+  <button class="sub" id="tone">テスト音を再生</button>
+  <a class="sub" id="standalone" href="./Sonora.html" download="Sonora.html">単体 HTML を保存</a>
+</dialog>
+<dialog id="options">
+  <div class="row"><h2>詳細設定</h2><button aria-label="閉じる" class="close"><i data-icon="x"></i></button></div>
+  <p id="locked" hidden>通信中は音量とグラフを変更できます。</p>
+  <label>送信音量 <output id="volumeLabel">35%</output><input type="range" id="volume" min="1" max="90" value="35"></label>
+  <fieldset id="audioSettings">
+    <legend>音声デバイス</legend>
+    <div class="fields">
+      <label>入力<select id="micDevice"><option value="">既定のマイク</option></select></label>
+      <label>出力<select id="sink"><option value="">既定のスピーカー</option></select></label>
+      <label>要求サンプルレート<select id="rate"><option value="0">自動</option><option>44100</option><option>48000</option><option>96000</option></select></label>
+      <label>チャンネル<select id="channels"><option value="1">モノラル</option><option value="2">ステレオ</option></select></label>
+    </div>
+    <label>入力ゲイン <output id="gainLabel">1.0 倍</output><input type="range" min="0.2" max="4" value="1" step=".1" id="gain"></label>
+    <div class="checks">
+      <label><input type="checkbox" id="echo">エコー除去</label>
+      <label><input type="checkbox" id="noise">ノイズ抑制</label>
+      <label><input type="checkbox" id="agc">自動ゲイン</label>
+    </div>
+    <p id="actual">開始後に、実際の音声設定を表示します。</p>
+    <button class="sub" id="devices">マイクを許可して一覧を更新</button>
+    <button class="sub" id="soundCheck">テスト音</button>
+  </fieldset>
+  <fieldset id="protocolSettings">
+    <legend>転送</legend>
+    <label><input type="checkbox" checked id="compress">テキストを自動圧縮（gzip）</label>
+    <label>一方向の送信回数<select id="repeats"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label>
+    <details id="customBox">
+      <summary>カスタムモード</summary>
+      <div class="fields">
+        <label>変調<select id="mod"><option value="q">OFDM / DQPSK</option><option value="b">OFDM / DBPSK</option></select></label>
+        <label>シンボルレート<select id="symbol"><option value="512">37.5 Bd</option><option value="256">75 Bd</option><option value="1024">18.75 Bd</option></select></label>
+        <label>最低周波数 (Hz)<input type="number" id="low" value="1031"></label>
+        <label>最高周波数 (Hz)<input type="number" id="high" value="6891"></label>
+        <label>中心周波数 (Hz)<input type="number" id="center" value="3961"></label>
+        <label>帯域幅 (Hz)<input type="number" id="width" value="5860"></label>
+        <label>符号率<select id="fec"><option value="0">1/2</option><option value="1">2/3</option></select></label>
+        <label>パケット<select id="blocks"><option>1</option><option selected>3</option><option>6</option><option>8</option></select>× 128 B</label>
+      </div>
+      <p id="actualCustom"></p><button class="sub" id="apply">カスタムで送信する設定に変更</button>
+    </details>
+  </fieldset>
+  <fieldset><legend>信号モニター</legend><div class="checks" id="plots"></div></fieldset>
+  <button class="primary close">閉じる</button>
+</dialog>
+<noscript>音声処理には JavaScript が必要です。</noscript>
+</body>
+</html>

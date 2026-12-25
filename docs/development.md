@@ -33,3 +33,11 @@
 - [AudioWorklet](https://developer.mozilla.org/en-US/docs/Web/API/AudioWorklet)
 - [AudioContext.setSinkId](https://developer.mozilla.org/en-US/docs/Web/API/AudioContext/setSinkId)
 - [BaseAudioContext の中断状態と iOS の例](https://developer.mozilla.org/en-US/docs/Web/API/BaseAudioContext/state)
+
+## 公開元の競合対策
+
+最終確認で [GitHub 標準のブランチ公開](https://github.com/BENESUTA/Acoustic-file-transfer/actions/runs/51767593858) も動いていることが分かった。標準の公開が独自ワークフローより先に終了すると、ルートに index.html がない間は README が表示された。初回の設定確認では見落としていた。
+
+そこで [テスト済みビルド](https://github.com/BENESUTA/Acoustic-file-transfer/actions/runs/51767595274) を展開して手元の再ビルドと全ファイルを照合し、ルートに同じ 11 ファイルを配置した。_config.yml はブランチからの公開で開発ファイルを除外する。通常の開発対象は src 以下。ブランチ公開でも直近の検証済み版を維持する場合は、新版のテスト成功を確認してから対応する Sonora 成果物をルートに反映する。独自の公開ジョブは毎回 src からビルドし、テスト通過時だけ dist をデプロイする。
+
+この二重実行をなくす場合はリポジトリの Settings → Pages → Build and deployment → Source で GitHub Actions を選択する。今回利用した連携ではこの設定を直接更新できない。切り替え後はルートの写しを更新する必要はない。リポジトリの公開範囲や権限の追加は不要。

@@ -1,0 +1,14 @@
+# The branch source of Pages must serve the last verified static release.
+# Keep Markdown (including the README fallback), tests and build sources out.
+exclude:
+  - README.md
+  - src
+  - tests
+  - scripts
+  - docs
+  - benchmarks
+  - package.json
+  - package-lock.json
+  - node_modules
+  - test-results
+  - dist

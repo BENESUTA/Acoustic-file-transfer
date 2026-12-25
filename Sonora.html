@@ -1,0 +1,1765 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#f4f7fc">
+<meta name="description" content="スピーカーとマイクだけでファイルを送受信。端末の中で音声とファイルを処理します。">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src blob: 'sha256-NzgAxsnDXjYLgAhFpY8aEj06184Wj2pThvydCf4ClIs='; worker-src 'self' blob:; style-src 'sha256-QilQoBezoA+BUNvDVukRPlhbwcR6Jd6oOrq1Q9TRVuQ='; img-src 'self' blob: data:; media-src blob:; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<title>Sonora — 音波ファイル転送</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23215ff6%22%2F%3E%3Cpath%20d%3D%22M12%2029v6M20%2022v20M28%2015v34M36%2020v24M44%2025v14M52%2029v6%22%20stroke%3D%22white%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A">
+
+<style>:root{color-scheme:light;--bg:#f4f7fc;--ink:#11223e;--muted:#596b84;--line:#dce4ee;--blue:#215ff6;--mono:ui-monospace,"SFMono-Regular",Consolas,monospace;font:15px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI","Hiragino Sans","Yu Gothic UI","Noto Sans JP",sans-serif;color:var(--ink);background:var(--bg);-webkit-text-size-adjust:100%}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body,h1,h2,p,fieldset{margin:0}
+button,a,select,input{color:inherit;font:inherit}
+button,a,summary,select{cursor:pointer}
+button,a,select{touch-action:manipulation}
+button,a{text-decoration:none;border:none;background:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:0;font-weight:600}
+button:disabled,select:disabled{cursor:default;opacity:.57}
+button:not(:disabled),a,select{transition:background .16s,color .16s,box-shadow .16s}
+button:focus-visible,a:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:3px solid #6698ff;outline-offset:3px}
+i[data-icon]{display:inline-flex;flex-shrink:0;align-items:center}
+i svg{width:19px;height:19px}
+.wrap{width:min(1088px,92%);margin:auto}
+header{background:white;border-bottom:1px solid #e1e7f0}
+.nav,.brand,.tools,.chip,.row,.intro,.hint,.state,.monitorFoot,footer,footer span,h2,.checks{display:flex;align-items:center}
+.nav{height:78px}
+.brand{font-size:26px;letter-spacing:-1.25px;font-weight:760;line-height:1;gap:10px}
+.brand svg{width:38px;color:var(--blue)}
+.tagline{font-size:13px;font-weight:500;border-left:1px solid var(--line);padding-left:18px;margin-left:18px;color:var(--muted)}
+.tools{gap:22px;margin-left:auto}
+.chip,.state{font-size:12px;gap:7px;font-weight:600}
+.chip{color:var(--muted);background:#f4f6f9;padding:5px 12px;border-radius:20px}
+.chip::before,.state::before{content:"";height:7px;width:7px;border-radius:50%;background:currentColor}
+.chip.ready{background:#eaf8f2;color:#147854}
+.chip.ready::before{background:#20ad78}
+.tool{font-size:14px;color:#354764;min-height:40px}
+.tool:hover,footer a:hover,summary:hover{color:var(--blue)}
+.intro,.row,footer{justify-content:space-between;gap:16px}
+.intro{margin:43px 0 28px}
+h1{font-size:clamp(26px,3vw,33px);font-weight:750;letter-spacing:-.04em;line-height:1.38}
+h2{font-size:16px;gap:9px}
+p,.drop span,.hint,small,footer{color:var(--muted)}
+.intro p{margin-top:9px;font-size:14px}
+nav{background:#e7edf6;padding:5px;border-radius:14px;display:flex;gap:3px;flex-shrink:0}
+nav button{height:42px;min-width:112px;border-radius:10px;color:var(--muted)}
+nav [aria-pressed=true]{background:white;color:var(--blue);box-shadow:0 2px 6px #102a591a}
+.layout{display:grid;grid-template-columns:1.14fr 1fr;gap:24px;align-items:stretch}
+.layout>*{min-width:0}
+.panel,.monitor{background:white;border:1px solid var(--line);border-radius:21px;box-shadow:0 3px 8px #193b7405,0 12px 36px #193b7404}
+.transfer{padding:30px;display:flex;flex-direction:column;gap:24px}
+.drop{display:flex;flex:1;min-height:254px;max-height:400px;align-items:center;justify-content:center;flex-direction:column;width:100%;border-radius:15px;background:#f7faff;border:1.7px dashed #a8c4fa;text-align:center;gap:5px;padding:22px 12px;font-weight:400}
+.drop:hover:not(:disabled),.drop.over{background:#edf4ff;border-color:#417bff}
+.drop:disabled{opacity:1}
+.drop strong{font-size:18px;color:var(--blue);overflow-wrap:anywhere;max-width:100%}
+.drop span{font-size:14px}
+.drop small{margin-top:8px;font-size:12px;color:#657790}
+.art{display:flex;align-items:center;justify-content:center;max-width:54%;width:160px;margin-bottom:7px}
+.art svg{width:100%}
+.mic{display:grid;place-items:center;background:#e5eeff;width:80px;height:80px;border-radius:50%;box-shadow:0 0 0 10px #edf4ff;margin-bottom:22px}
+.mic svg{color:var(--blue);width:37px;height:37px}
+.fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
+label,legend{color:#344865;font-weight:600;font-size:13px;min-width:0}
+select,input[type=number]{display:block;font-size:14px;font-weight:500;line-height:1.25;min-width:0;width:100%;border:1px solid #d5deeb;color:var(--ink);background:white;padding:0 12px;height:46px;border-radius:10px;margin-top:8px}
+select{appearance:none;-webkit-appearance:none;background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);background-position:calc(100% - 18px) 52%,calc(100% - 13px) 52%;background-size:5px 5px;background-repeat:no-repeat;padding-right:29px;text-overflow:ellipsis}
+.actions{display:flex;gap:10px}
+.actions>*{flex:1}
+.primary,.sub,.stop{font-weight:650;padding:10px 16px;min-height:44px;border-radius:11px}
+.primary{background:var(--blue);color:white;box-shadow:0 4px 9px #155df61a}
+.actions button{font-size:16px;min-height:54px}
+.primary:hover:not(:disabled){background:#144ed8}
+.sub{background:#ecf2ff;color:#2157cb}
+.sub:hover{background:#dbe8ff}
+.stop{color:#b32b41;background:#fff1f1}
+.stop:hover{background:#ffe3e3}
+.hint{justify-content:center;gap:7px;font-size:12px;margin-top:-9px;text-align:left;overflow-wrap:anywhere}
+.hint svg{width:16px;height:16px}
+.side{display:flex;flex-direction:column;gap:20px}
+.monitor{background:#0d1d3b;color:#f5f9ff;border:0;overflow:hidden;position:relative;padding:22px 24px 16px;display:flex;flex-direction:column;flex:1;min-height:255px;max-height:360px}
+.monitor h2 i{color:#72bcff}
+.state{font-weight:500;color:#c6d5ed}
+.state::before{background:#91a6c9}
+.state.live::before{background:#3ae8ba;box-shadow:0 0 10px #36f3be77}
+#scope{position:relative;flex:1;min-height:135px;margin:10px -24px 3px}
+#graph{position:absolute;width:100%;height:100%;display:block}
+.monitorFoot{gap:18px;font:12px var(--mono);color:#b5caea;font-variant-numeric:tabular-nums}
+#plot{background-color:#1c3052;border:1px solid #34496b;color:#e4eeff;width:auto;max-width:46%;margin:0 auto 0 0;height:32px;font-family:inherit;font-size:12px;border-radius:8px;field-sizing:content}
+#plot option{background:#172948}
+.progress{padding:23px 25px 17px}
+#percent{font-size:20px;letter-spacing:-.04em;font-weight:bold;color:var(--blue)}
+progress{height:8px;appearance:none;border:none;width:100%;display:block;background:#eaf0f8;margin:14px 0 10px;border-radius:10px;overflow:hidden}
+progress::-webkit-progress-bar{background:#eaf0f8}
+progress::-webkit-progress-value{background:var(--blue);border-radius:10px}
+progress::-moz-progress-bar{background:var(--blue)}
+.sizes,.stats span,summary,footer{font-size:12px;color:var(--muted)}
+.sizes{gap:8px}
+#status{text-align:right}
+.stats{display:grid;grid-template-columns:repeat(3,1fr);margin:22px 0;gap:12px}
+.stats div+div{border-left:1px solid #e3e9f2;padding-left:22px}
+.stats b{display:block;margin-top:4px;font-size:18px;line-height:1.25;font-weight:650;letter-spacing:-.03em}
+details{border-top:1px solid #e6ebf2;padding-top:13px}
+summary{list-style:none;font-weight:600;display:flex;align-items:center;justify-content:space-between;min-height:24px}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"";width:6px;height:6px;border:solid currentColor;border-width:0 1.5px 1.5px 0;transform:rotate(45deg);margin:0 5px 4px}
+details[open] summary::after{transform:rotate(225deg)}
+dl{display:grid;grid-template-columns:auto 1fr;gap:7px 15px;font-size:12px}
+dt{color:var(--muted)}dd{text-align:right;margin:0;overflow-wrap:anywhere}
+footer{margin:26px 0 32px;align-items:start;line-height:1.7}
+footer span{gap:8px;align-items:start}
+footer a{font-size:13px;gap:4px}
+footer svg{max-width:16px}
+#notice,#resumeAudio{border-radius:10px;background:#fff4dd;color:#854909;font-size:14px;padding:14px 18px;margin-bottom:20px}
+.result{margin-top:22px;padding:22px 30px;overflow-wrap:anywhere}
+.result h2{color:#087750}
+.result p{margin:14px 0 2px}
+.result small{font:12px var(--mono)}
+#preview{margin-top:16px;overflow:auto;max-height:70vh}
+#preview img,#preview video,#preview audio{display:block;max-width:100%;margin:14px auto}
+#preview pre{white-space:pre-wrap;background:#f5f8fe;padding:18px;border-radius:12px}
+#preview button{margin:4px}
+dialog{width:min(520px,94%);max-height:88dvh;padding:24px;border:none;color:var(--ink);border-radius:20px;box-shadow:0 15px 80px #08142940}
+dialog::backdrop{background:#091e4270;backdrop-filter:blur(4px)}
+dialog h2{font-size:21px}
+dialog .row{margin-bottom:18px}
+dialog .row button{width:38px;height:38px;background:var(--bg);border-radius:50%}
+dialog p{font-size:13px;margin:8px 0 16px}
+ol{padding-left:22px}
+li::marker{color:var(--blue);font-weight:bold}
+fieldset{border:none;border-top:1px solid var(--line);margin:20px 0;padding:0}
+legend{float:left;width:100%;font-size:15px;color:var(--ink);margin:16px 0 12px}
+fieldset>*:not(legend){clear:both}
+fieldset>label{display:block;margin:14px 0}
+input,progress{accent-color:var(--blue)}
+input[type=range]{display:block;width:100%;margin:10px 0}
+.checks{gap:9px 13px;flex-wrap:wrap}
+output{float:right;color:var(--blue)}
+input[type=checkbox]{vertical-align:middle;margin:0 5px 2px 0;min-height:17px;min-width:17px}
+dialog .primary{width:100%}
+dialog summary{font-size:14px;color:var(--blue);margin-bottom:10px}
+@media(max-width:960px){
+ .layout{gap:16px;grid-template-columns:1.05fr 1fr}.transfer{padding:21px}.fields{gap:10px}.stats div+div{padding-left:12px}.monitorFoot{gap:10px}.stats b{font-size:16px}.intro{margin:30px 0 24px}.intro p{max-width:410px}.tools{gap:16px}
+}
+@media(max-width:780px){
+ .wrap{width:min(92%,560px)}.nav{height:65px}.tagline,.tool span{display:none}.tool{min-width:30px}.tools{gap:9px}.brand{font-size:23px;gap:8px}.brand svg{width:32px}.chip{font-size:11px;padding:4px 9px}.layout{grid-template-columns:minmax(0,1fr)}.intro{flex-direction:column-reverse;align-items:stretch;gap:20px;margin:20px 0}.intro p{margin-top:4px;font-size:13px}nav button{flex:1;height:38px}.drop{min-height:203px;padding:16px 10px;gap:3px}.art{width:125px;margin:0}.drop small{margin-top:6px}.transfer{padding:18px;gap:18px}.monitor{min-height:230px}.hint{font-size:11px;margin-top:-4px}.actions button{min-height:50px}.panel,.monitor{border-radius:18px}.side{gap:16px}.progress{padding:19px 20px 14px}.result{padding:18px}.result .primary{flex-shrink:0}footer{flex-direction:column}.intro h1{font-size:25px}.fields select{font-size:13px;padding-left:9px}.drop strong{font-size:17px}
+}
+@media(max-width:430px){
+ .monitorFoot{gap:8px;font-size:11px}.monitor{padding:18px}.tools{gap:4px}.chip{font-size:10px}.fields select{font-size:12px;background-position:calc(100% - 13px) 52%,calc(100% - 8px) 52%;padding-right:19px}.stats b{font-size:15px}.stats{gap:7px}.stats div+div{padding-left:9px}.drop span{font-size:13px}.hint{align-items:start}.sizes{font-size:11px}.result h2{font-size:14px}
+}
+@media(max-width:355px){.brand{font-size:20px}.brand svg{width:27px}.fields{grid-template-columns:1fr}.chip{padding:3px 6px}.transfer{padding:14px}.stats b{font-size:14px}.monitorFoot{font-size:10px}.tools button{min-width:26px}}
+#preview img.zoomed{max-width:none}
+</style>
+
+</head>
+<body>
+<header><div class="wrap nav">
+  <div class="brand"><svg viewBox="0 0 46 40" fill="none" aria-hidden="true"><path d="M3 18v5 M11 11v19 M19 4v32 M27 9v22 M35 14v12 M43 18v4" stroke="currentColor" stroke-width="4.9" stroke-linecap="round"/></svg>Sonora</div>
+  <span class="tagline">音波ファイル転送</span>
+  <div class="tools">
+    <span id="offline" class="chip" role="status">準備中</span>
+    <button id="help" class="tool" aria-label="使い方"><i data-icon="help"></i><span>使い方</span></button>
+    <button id="settings" class="tool" aria-label="設定"><i data-icon="gear"></i><span>設定</span></button>
+  </div>
+</div></header>
+<main class="wrap">
+  <div class="intro">
+    <div><h1 id="heading">ファイルを送信</h1><p id="instruction">相手の端末で「受信を開始」を押してから、送信を始めてください。</p></div>
+    <nav aria-label="転送方向">
+      <button id="send" aria-pressed="true"><i data-icon="up"></i>送信</button>
+      <button id="receive" aria-pressed="false"><i data-icon="down"></i>受信</button>
+    </nav>
+  </div>
+  <div id="notice" role="alert" hidden></div>
+  <button id="resumeAudio" class="sub" hidden>音声処理を再開</button>
+  <div class="layout">
+    <section class="panel transfer">
+      <input id="file" type="file" hidden>
+      <button class="drop" id="drop">
+        <span class="art" aria-hidden="true">
+          <svg viewBox="0 0 176 100" fill="none">
+            <defs><linearGradient id="paper" x2="0.3" y2="1"><stop stop-color="#fff"/><stop offset="1" stop-color="#e1edff"/></linearGradient></defs>
+            <g stroke-linecap="round" stroke="#91b6ff" stroke-width="3.6"><path d="M7 53v4m8-9v14m8-23v32m8-27v22m8-28v34m8-24v14m82-13v14m8-25v34m8-28v22m8-27v32m8-23v14m8-9v4"/></g>
+            <path d="M60 20Q60 13 67 13H99L116 31V79Q116 87 109 87H67Q60 87 60 79Z" fill="#cddfff" transform="rotate(-12 88 50)"/>
+            <path d="M62 16Q62 9 69 9H98L118 29V79Q118 86 111 86H69Q62 86 62 79Z" fill="url(#paper)" stroke="#6d9cff" stroke-width="2.2"/>
+            <path d="M98 10V24Q98 29 103 29H117" stroke="#6d9cff" stroke-width="2.2" fill="#d3e4ff"/>
+            <path d="M90 69V40M78 52L90 40L102 52" stroke="#2864f5" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/>
+          </svg>
+        </span>
+        <strong id="pick">ファイルを選択</strong>
+        <span id="dropText">またはここにドラッグ＆ドロップ</span>
+        <small id="fileInfo">すべてのファイル形式に対応 · 最大 32 MiB</small>
+      </button>
+      <div class="drop" id="listen" hidden>
+        <span class="mic"><i data-icon="mic"></i></span><strong id="rxName">受信準備</strong>
+        <span id="rxInfo">マイクを相手のスピーカーに向けてください。</span>
+        <small id="rxDetail">通信モードは自動で認識します</small>
+      </div>
+      <div class="fields" id="txFields">
+        <label>通信モード<select id="mode"><option value="auto">自動最適化</option><option value="robust">安定</option><option value="normal">標準</option><option value="rapid">高速</option><option value="turbo">最高速</option><option value="custom">カスタム</option></select></label>
+        <label>通信方式<select id="link"><option value="two">双方向（自動再送）</option><option value="one">一方向（繰り返し）</option></select></label>
+      </div>
+      <div class="fields" id="rxFields" hidden>
+        <label>入力マイク<select id="input"><option value="">既定のマイク</option></select></label>
+        <label>応答<select id="reply"><option value="yes">自動で応答</option><option value="no">受信のみ</option></select></label>
+      </div>
+      <div class="actions">
+        <button class="primary" id="start"><i data-icon="plane"></i><span>送信を開始</span></button>
+        <button class="sub" id="pause" hidden>一時停止</button>
+        <button class="stop" id="stop" hidden><i data-icon="stop"></i>停止</button>
+      </div>
+      <p id="hint" class="hint"><i data-icon="volume"></i><span>通信音が鳴ります。音量は小さめから調整してください。</span></p>
+    </section>
+    <div class="side">
+      <section class="monitor">
+        <div class="row"><h2><i data-icon="wave"></i>信号モニター</h2><span id="state" class="state">待機中</span></div>
+        <div id="scope"><canvas id="graph" aria-label="信号グラフ"></canvas></div>
+        <div class="monitorFoot">
+          <select id="plot" aria-label="グラフの種類">
+            <option value="wave">波形</option><option value="spectrum">スペクトル</option><option value="waterfall">スペクトログラム</option><option value="iq">コンスタレーション</option><option value="speed">転送速度</option><option value="off">表示オフ</option>
+          </select>
+          <span id="level">−− dBFS</span><span id="snr">SNR −− dB</span>
+        </div>
+      </section>
+      <section class="panel progress">
+        <div class="row"><h2>転送状況</h2><span id="percent">0%</span></div>
+        <progress id="progress" value="0" max="1" aria-label="転送進捗"></progress>
+        <div class="row sizes"><span id="amount">0 B / 0 B</span><span id="status" role="status">ファイル未選択</span></div>
+        <div class="stats">
+          <div><span>実効速度</span><b id="speed">—</b></div>
+          <div><span>残り時間</span><b id="eta">—</b></div>
+          <div><span id="retryLabel">再送回数</span><b id="retries">0 回</b></div>
+        </div>
+        <details id="detail"><summary>通信の詳細</summary><dl id="details"></dl></details>
+      </section>
+    </div>
+  </div>
+  <section class="panel result" id="result" hidden>
+    <div class="row"><h2><i data-icon="check"></i>受信完了・SHA-256 一致</h2><a class="primary" id="save" download><i data-icon="down"></i>保存</a></div>
+    <p id="resultName"></p><small id="hash"></small>
+    <div id="preview"></div>
+  </section>
+  <footer><span><i data-icon="shield"></i>ファイルと音声は端末内で処理されます。通信音は周囲でも受信でき、暗号化されません。</span><a href="https://github.com/BENESUTA/Acoustic-file-transfer" target="_blank" rel="noopener noreferrer">GitHub <i data-icon="external"></i></a></footer>
+</main>
+<dialog id="guide">
+  <div class="row"><h2>Sonora の使い方</h2><button aria-label="閉じる" class="close"><i data-icon="x"></i></button></div>
+  <ol>
+    <li><b>2 台でこのページを開く</b><p>静かな場所で端末を近づけ、スピーカーとマイクを向かい合わせます。イヤホンは外し、画面を開いたままにします。</p></li>
+    <li><b>相手が「受信」を選ぶ</b><p>「受信を開始」を押してマイクを許可します。自動応答では確認音が鳴ります。</p></li>
+    <li><b>ファイルを選んで送信</b><p>まず小さなテキストで試してください。双方向では送信側にもマイク許可が必要です。通信が不安定なら安定モードに変更してください。</p></li>
+    <li><b>受信完了後に保存</b><p>SHA-256 が一致すると保存できます。一方向では送信側から成功を確認できません。相手が「受信のみ」を選んだときは一方向を使ってください。</p></li>
+  </ol>
+  <p>初回は「オフライン対応」の表示を待つと、次回からネット接続なしで開けます。通信は暗号化されません。機密情報の送信は避けてください。</p>
+  <button class="sub" id="tone">テスト音を再生</button>
+  
+</dialog>
+<dialog id="options">
+  <div class="row"><h2>詳細設定</h2><button aria-label="閉じる" class="close"><i data-icon="x"></i></button></div>
+  <p id="locked" hidden>通信中は音量とグラフを変更できます。</p>
+  <label>送信音量 <output id="volumeLabel">35%</output><input type="range" id="volume" min="1" max="90" value="35"></label>
+  <fieldset id="audioSettings">
+    <legend>音声デバイス</legend>
+    <div class="fields">
+      <label>入力<select id="micDevice"><option value="">既定のマイク</option></select></label>
+      <label>出力<select id="sink"><option value="">既定のスピーカー</option></select></label>
+      <label>要求サンプルレート<select id="rate"><option value="0">自動</option><option>44100</option><option>48000</option><option>96000</option></select></label>
+      <label>チャンネル<select id="channels"><option value="1">モノラル</option><option value="2">ステレオ</option></select></label>
+    </div>
+    <label>入力ゲイン <output id="gainLabel">1.0 倍</output><input type="range" min="0.2" max="4" value="1" step=".1" id="gain"></label>
+    <div class="checks">
+      <label><input type="checkbox" id="echo">エコー除去</label>
+      <label><input type="checkbox" id="noise">ノイズ抑制</label>
+      <label><input type="checkbox" id="agc">自動ゲイン</label>
+    </div>
+    <p id="actual">開始後に、実際の音声設定を表示します。</p>
+    <button class="sub" id="devices">マイクを許可して一覧を更新</button>
+    <button class="sub" id="soundCheck">テスト音</button>
+  </fieldset>
+  <fieldset id="protocolSettings">
+    <legend>転送</legend>
+    <label><input type="checkbox" checked id="compress">テキストを自動圧縮（gzip）</label>
+    <label>一方向の送信回数<select id="repeats"><option>1</option><option selected>2</option><option>3</option><option>5</option></select></label>
+    <details id="customBox">
+      <summary>カスタムモード</summary>
+      <div class="fields">
+        <label>変調<select id="mod"><option value="q">OFDM / DQPSK</option><option value="b">OFDM / DBPSK</option></select></label>
+        <label>シンボルレート<select id="symbol"><option value="512">37.5 Bd</option><option value="256">75 Bd</option><option value="1024">18.75 Bd</option></select></label>
+        <label>最低周波数 (Hz)<input type="number" id="low" value="1031"></label>
+        <label>最高周波数 (Hz)<input type="number" id="high" value="6891"></label>
+        <label>中心周波数 (Hz)<input type="number" id="center" value="3961"></label>
+        <label>帯域幅 (Hz)<input type="number" id="width" value="5860"></label>
+        <label>符号率<select id="fec"><option value="0">1/2</option><option value="1">2/3</option></select></label>
+        <label>パケット<select id="blocks"><option>1</option><option selected>3</option><option>6</option><option>8</option></select>× 128 B</label>
+      </div>
+      <p id="actualCustom"></p><button class="sub" id="apply">カスタムで送信する設定に変更</button>
+    </details>
+  </fieldset>
+  <fieldset><legend>信号モニター</legend><div class="checks" id="plots"></div></fieldset>
+  <button class="primary close">閉じる</button>
+</dialog>
+<noscript>音声処理には JavaScript が必要です。</noscript>
+<script>globalThis.sonoraEmbedded={"codec":"(()=>{\n'use strict'\n// modem/fft.js\nconst module2=(()=>{\n// In-place radix-2 FFT. One plan per supported transform length.\nconst plans = new Map()\nfunction plan(n) {\n  if (plans.has(n)) return plans.get(n)\n  if (n < 2 || (n & (n-1))) throw Error('FFT length')\n  const cos = new Float64Array(n/2), sin = new Float64Array(n/2), rev = new Uint16Array(n)\n  for (let i=0; i<n/2; i++) {\n    cos[i] = Math.cos(2*Math.PI*i/n)\n    sin[i] = Math.sin(2*Math.PI*i/n)\n  }\n  for (let i=1; i<n; i++) rev[i] = (rev[i>>1] >> 1) | ((i & 1) * n/2)\n  const p = {cos, sin, rev}\n  plans.set(n, p)\n  return p\n}\nfunction fft(re, im, inverse = false) {\n  const n = re.length, {cos,sin,rev} = plan(n)\n  for (let i=0; i<n; i++) {\n    const j=rev[i]\n    if (j <= i) continue\n    let x=re[i]; re[i]=re[j]; re[j]=x\n    x=im[i]; im[i]=im[j]; im[j]=x\n  }\n  for (let h=1; h<n; h*=2) {\n    const step=n/(2*h)\n    for (let i=0; i<n; i+=2*h) {\n      for (let k=0; k<h; k++) {\n        const a=i+k, b=a+h, c=cos[k*step], s=inverse ? sin[k*step] : -sin[k*step]\n        const x=c*re[b]-s*im[b], y=s*re[b]+c*im[b]\n        re[b]=re[a]-x; im[b]=im[a]-y\n        re[a]+=x; im[a]+=y\n      }\n    }\n  }\n  if (inverse) for (let i=0; i<n; i++) { re[i]/=n; im[i]/=n }\n}\n\nreturn {fft}\n})()\n// protocol/coding.js\nconst module3=(()=>{\n// CRC-32/ISO-HDLC and CRC-16/CCITT-FALSE\nconst crcTable = Uint32Array.from({length:256}, (_, x) => {\n  for (let i = 0; i < 8; i++) x = (x >>> 1) ^ (x & 1 ? 0xedb88320 : 0)\n  return x\n})\nfunction crc32(bytes) {\n  let c = -1\n  for (const b of bytes) c = (c >>> 8) ^ crcTable[(c ^ b) & 255]\n  return ~c >>> 0\n}\nfunction crc16(bytes) {\n  let c = 65535\n  for (const b of bytes) {\n    c ^= b << 8\n    for (let i = 0; i < 8; i++) c = ((c << 1) ^ (c & 32768 ? 0x1021 : 0)) & 65535\n  }\n  return c\n}\n\n// K=7, generators 171 and 133 octal, six terminating zeros.\n// Puncturing keeps both branches on even steps, only the first on odd ones.\nfunction parity(x) {\n  x ^= x >>> 4\n  x ^= x >>> 2\n  return (x ^ (x >>> 1)) & 1\n}\nconst signA = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o171))\nconst signB = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o133))\nconst codedSize = (bytes, fast) => (bytes * 8 + 6) * (fast ? 1.5 : 2)\nfunction encode(bytes, fast = false) {\n  const bits = new Uint8Array(codedSize(bytes.length, fast))\n  let state = 0, j = 0\n  for (let i = 0; i < bytes.length * 8 + 6; i++) {\n    state = ((state << 1) & 126) | ((bytes[i >> 3] >> (7 - (i & 7))) & 1)\n    bits[j++] = signA[state] < 0\n    if (!fast || !(i & 1)) bits[j++] = signB[state] < 0\n  }\n  return bits\n}\n\n// Soft decisions, positive = zero. Store only one predecessor byte per state.\nfunction viterbi(soft, size, fast = false) {\n  const steps = size * 8 + 6\n  if (soft.length !== codedSize(size, fast)) throw Error('Invalid codeword size')\n  const path = new Uint8Array(steps * 64)\n  let prev = new Float32Array(64).fill(-Infinity), next = new Float32Array(64)\n  prev[0] = 0\n  for (let t = 0, j = 0; t < steps; t++) {\n    const a = soft[j++], b = fast && t % 2 ? 0 : soft[j++]\n    for (let s = 0; s < 64; s++) {\n      const m = a * signA[s] + b * signB[s], p = s >> 1\n      const left = prev[p] + m, right = prev[p+32] - m\n      const take = right > left\n      next[s] = take ? right : left\n      path[t*64+s] = take ? p+32 : p\n    }\n    const tmp = prev\n    prev = next\n    next = tmp\n  }\n  const bytes = new Uint8Array(size)\n  let state = 0\n  for (let t = steps - 1; t >= 0; t--) {\n    if (t < size * 8) bytes[t >> 3] |= (state & 1) << (7 - (t & 7))\n    state = path[t*64+state]\n  }\n  const code = encode(bytes, fast)\n  let corrected = 0\n  for (let i = 0; i < code.length; i++) corrected += code[i] !== +(soft[i] < 0)\n  return {bytes, corrected, coded: code.length}\n}\n\n// Deterministic Fisher-Yates permutation spreads bursts across trellis steps.\nfunction shuffle(input, reverse = false) {\n  const n = input.length, order = new Uint16Array(n)\n  const out = reverse ? new Float32Array(n) : new Uint8Array(n)\n  let seed=0xaef1235\n  for (let i=0;i<n;i++) {\n    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5\n    const j=(seed>>>0)%(i+1)\n    order[i]=order[j]; order[j]=i\n  }\n  let x=0xace1\n  for (let i=0;i<n;i++) {\n    x = (x >>> 1) ^ ((x & 1) ? 0xb400 : 0)\n    if (reverse) out[order[i]] = x & 1 ? -input[i] : input[i]\n    else out[i] = input[order[i]] ^ (x & 1)\n  }\n  return out\n}\n\nreturn {crc32,crc16,codedSize,encode,viterbi,shuffle}\n})()\n// modem/ofdm.js\nconst module1=(()=>{\nconst {fft}=module2\nconst {crc16, encode, viterbi, shuffle, codedSize}=module3\n\nconst RATE = 24000\n// Each group of 9 adjacent bins contains one central pilot.\nconst profiles = {\n  robust: {n:512, low:24, groups:10, q:false, fast:false, long:true, blocks:1},\n  normal: {n:512, low:22, groups:14, q:true, fast:false, long:false, blocks:3},\n  rapid:  {n:256, low:12, groups:11, q:true, fast:false, long:false, blocks:6},\n  turbo:  {n:256, low:12, groups:11, q:true, fast:true, long:false, blocks:6}\n}\nconst control = profiles.robust\nconst cp = p => p.n / (p.long ? 2 : 4)\nconst baud = p => RATE / (p.n + cp(p))\nconst rawRate = p => baud(p) * p.groups * (p.q ? 16 : 8)\nconst band = p => [p.low, p.low + p.groups*9-1].map(i => Math.round(i*RATE/p.n))\nconst MAX_PACKET = 1040\nfunction validProfile(p) {\n  return [256,512,1024].includes(p.n) && Number.isInteger(p.groups) &&\n    p.groups >= 4 && p.groups <= 28 && Number.isInteger(p.low) && p.low >= 4 &&\n    p.low <= 255 && (p.low + 9*p.groups)*RATE/p.n <= 11000\n}\nfunction phyHeader(p, size) {\n  if (!validProfile(p) || size < 1 || size > MAX_PACKET) throw Error('Invalid modem parameters')\n  const a = new Uint8Array([0xd3, Math.log2(p.n/256) | (+p.q<<2) | (+p.fast<<3) | (+p.long<<4),\n    p.low, p.groups, size>>8, size, 0, 0])\n  const c=crc16(a.subarray(0,6))\n  a[6]=c>>8; a[7]=c\n  return a\n}\nfunction parsePhy(a) {\n  if (a[0] !== 0xd3 || a[1] > 31 || crc16(a.subarray(0,6)) !== (a[6]<<8 | a[7])) return null\n  const p={n:256<<(a[1]&3), q:!!(a[1]&4), fast:!!(a[1]&8), long:!!(a[1]&16), low:a[2], groups:a[3]}\n  const size=a[4]*256+a[5]\n  if (!validProfile(p) || size < 1 || size > MAX_PACKET || sectionLength(size,p) > RATE*6) return null\n  return {p,size}\n}\n\nconst chirp = Float32Array.from({length:768}, (_,i) =>\n  0.42 * Math.sin(2*Math.PI*(950*i + 2800*i*i/768)/RATE) * Math.min(1,i/42,(767-i)/42))\nconst chirpPower = chirp.reduce((s,x)=>s+x*x,0)\nconst LEAD=240, GUARD=192, TAIL=288\nfunction sectionLength(size,p) {\n  const symbols=Math.ceil(codedSize(size,p.fast) / (p.groups * (p.q ? 16 : 8)))\n  return (symbols+1)*(p.n+cp(p))\n}\nconst HEAD = chirp.length + GUARD + sectionLength(8,control)\nconst samplesFor = (size,p) => LEAD + HEAD + sectionLength(size,p) + TAIL\n\nfunction emitSection(out, offset, data, p) {\n  const bits=shuffle(encode(data,p.fast)), {n,low,groups,q}=p, prefix=cp(p), width=9*groups\n  const re=new Float64Array(n), im=new Float64Array(n), phase=new Float64Array(width)\n  let seed=0x5921\n  function rand() {\n    seed=(Math.imul(1664525,seed)+1013904223)>>>0\n    return seed/4294967296\n  }\n  const gain=0.225*n/Math.sqrt(2*width)\n  for (let j=0, sym=0; j<bits.length; sym++) {\n    re.fill(0); im.fill(0)\n    for (let b=0; b<width; b++) {\n      if (!sym) phase[b]=2*Math.PI*rand()\n      else if (b%9 !== 4) {\n        const a=bits[j++] ?? +(rand()>0.5)\n        if (q) {\n          const d=bits[j++] ?? +(rand()>0.5)\n          phase[b]+=Math.atan2(1-2*d,1-2*a)\n        } else phase[b]+=Math.PI*a\n      }\n      const k=low+b\n      re[k]=re[n-k]=Math.cos(phase[b])\n      im[k]=Math.sin(phase[b]); im[n-k]=-im[k]\n    }\n    fft(re,im,true)\n    for (let i=-prefix; i<n; i++) {\n      const v=gain*re[(i+n)%n]\n      out[offset++]=Math.max(-0.86,Math.min(0.86,v))*Math.min(1,(i+prefix)/12)\n    }\n  }\n  return offset\n}\n\nfunction modulate(data, p=control) {\n  const h=phyHeader(p,data.length)\n  if (sectionLength(data.length,p)>6*RATE) throw Error('Packet exceeds six seconds')\n  const out=new Float32Array(samplesFor(data.length,p))\n  out.set(chirp,LEAD)\n  const next=emitSection(out,LEAD+chirp.length+GUARD,h,control)\n  emitSection(out,next,data,p)\n  return out\n}\n\n// Differential detection. Estimate common phase and phase slope independently\n// in each symbol from two groups of known, stationary pilots.\nfunction readSection(x, offset, size, p) {\n  const {n,low,groups,q}=p, prefix=cp(p), width=9*groups\n  let re=new Float64Array(n), im=new Float64Array(n)\n  let pr=new Float64Array(n), pi=new Float64Array(n)\n  const dx=new Float64Array(width), dy=new Float64Array(width)\n  const soft=new Float32Array(codedSize(size,p.fast)), points=[]\n  let err=0, weight=0\n  for (let sym=0,j=0; j<soft.length; sym++,offset+=n+prefix) {\n    const start=offset+prefix-Math.round(prefix*0.23)\n    re.set(x.subarray(start,start+n)); im.fill(0)\n    fft(re,im)\n    if (sym) {\n      let ar=0,ai=0,br=0,bi=0,total=0\n      for (let b=0; b<width; b++) {\n        const k=low+b\n        const r=dx[b]=re[k]*pr[k]+im[k]*pi[k], t=dy[b]=im[k]*pr[k]-re[k]*pi[k]\n        total+=Math.sqrt(r*r+t*t)\n        if (b%9===4) {\n          if (b<width/2) {ar+=r; ai+=t}\n          else {br+=r; bi+=t}\n        }\n      }\n      const avg=Math.max(1e-12,total/width)\n      const left=Math.atan2(ai,ar), delta=Math.atan2(bi*ar-br*ai,br*ar+bi*ai)\n      for (let b=0; b<width && j<soft.length; b++) {\n        const angle=left+delta*(0.5+0.35*(2*b/width-1))\n        const c=Math.cos(angle), s=Math.sin(angle)\n        const r=dx[b]*c+dy[b]*s, t=dy[b]*c-dx[b]*s\n        const amp=Math.sqrt(r*r+t*t)+1e-15\n        if (b%9===4) {\n          err+=(1-r/amp)*amp\n          weight+=amp\n          continue\n        }\n        // Limit narrowband interferers without over-weighting faded carriers.\n        const w=1/Math.max(0.7*avg,amp)\n        soft[j++]=r*w\n        if (q) soft[j++]=t*w\n        if (points.length<320 && amp>0.2*avg) points.push(r/amp,t/amp)\n      }\n    }\n    let tmp=re; re=pr; pr=tmp\n    tmp=im; im=pi; pi=tmp\n  }\n  return {...viterbi(shuffle(soft,true),size,p.fast), soft, points,\n    snr:Math.min(50,10*Math.log10((weight+1e-12)/(2*Math.max(0,err)+1e-12)))}\n}\n\n// Normalized matched filter, evaluated at every sample. The first threshold\n// crossing opens a short search window to locate the strongest nearby path.\nfunction findChirp(x, from=0, until=x.length) {\n  const n=chirp.length, last=until-n\n  if (from>last) return null\n  let energy=0, score=0, best=-1, end=last\n  for (let j=0; j<n; j++) energy+=x[from+j]**2\n  for (let i=from; i<=end; i++) {\n    if (i>from) energy+=x[i+n-1]**2-x[i-1]**2\n    if (energy < 1e-8) continue\n    let sum=0\n    for (let j=0; j<n; j+=2) sum+=x[i+j]*chirp[j]+x[i+j+1]*chirp[j+1]\n    const r=sum*sum/(energy*chirpPower)\n    if (r>0.0484 && r>score) {\n      if (!score) end=Math.min(last,i+105)\n      score=r; best=i\n    }\n  }\n  return best<0 ? null : {at:best, sync:Math.sqrt(score)}\n}\n\n// Bounded sliding input with retained partial header/body across callbacks.\nclass Demodulator {\n  constructor(onFrame) {\n    this.onFrame=onFrame\n    this.buf=new Float32Array(RATE*7)\n    this.used=0; this.pos=0; this.pending=null\n    this.badHeaders=0\n  }\n  push(samples) {\n    for (let i=0;i<samples.length;i+=4096) {\n      const chunk=samples.subarray(i,i+4096)\n      this.buf.set(chunk,this.used)\n      this.used+=chunk.length\n      this.scan()\n      if (this.pos>=4096) {\n        this.buf.copyWithin(0,this.pos,this.used)\n        this.used-=this.pos; this.pos=0\n      }\n    }\n  }\n  scan() {\n    for (;;) {\n      if (!this.pending) {\n        if (this.used-this.pos<HEAD) return\n        const match=findChirp(this.buf,this.pos,this.used-HEAD+chirp.length)\n        if (!match) {this.pos=this.used-HEAD+1; return}\n        this.pos=match.at\n        const h=readSection(this.buf,this.pos+chirp.length+GUARD,8,control)\n        const meta=parsePhy(h.bytes)\n        if (!meta) { this.pos+=120; this.badHeaders++; continue }\n        this.pending={...meta, sync:match.sync, length:HEAD+sectionLength(meta.size,meta.p)}\n      }\n      const {p,size,sync,length}=this.pending\n      if (this.used-this.pos<length) return\n      const result=readSection(this.buf,this.pos+HEAD,size,p)\n      this.pos+=length-24\n      this.pending=null\n      this.onFrame({...result,p,sync})\n    }\n  }\n}\n\n// Fractional source position survives arbitrary input chunk boundaries.\nclass Resampler {\n  constructor(source, target=RATE) {\n    this.step=source/target\n    this.pos=0; this.last=0\n  }\n  feed(x) {\n    if (!x.length || this.step===1) return x\n    const out=new Float32Array(Math.ceil((x.length+1)/this.step)+1)\n    let j=0, pos=this.pos\n    for (;pos<x.length-1;pos+=this.step) {\n      const i=Math.floor(pos), a=i<0?this.last:x[i]\n      out[j++]=a+(x[i+1]-a)*(pos-i)\n    }\n    this.last=x[x.length-1]\n    this.pos=pos-x.length\n    return out.subarray(0,j)\n  }\n}\n\nreturn {RATE,profiles,control,cp,baud,rawRate,band,MAX_PACKET,validProfile,chirp,samplesFor,modulate,findChirp,Demodulator,Resampler}\n})()\n// protocol/frame.js\nconst module4=(()=>{\nconst {crc32}=module3\n\nconst T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})\nconst BLOCK=128, LIMIT=32*1024*1024\nconst viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)\nconst equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])\nconst hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')\nconst digest = async b => new Uint8Array(await crypto.subtle.digest('SHA-256',b))\n\nfunction frame(type,id,seq,body=new Uint8Array()) {\n  if (!Number.isInteger(seq) || seq<0 || seq>0xffffffff || !id || type<1 || type>7 ||\n    !(body instanceof Uint8Array) || body.length>1024) throw Error('Invalid frame')\n  const packet=new Uint8Array(16+body.length), v=viewOf(packet)\n  packet[0]=1; packet[1]=type\n  v.setUint32(2,id); v.setUint32(6,seq); v.setUint16(10,body.length)\n  packet.set(body,12)\n  v.setUint32(packet.length-4,crc32(packet.subarray(0,-4)))\n  return packet\n}\n\nfunction parse(packet) {\n  if (!(packet instanceof Uint8Array) || packet.length<16 || packet.length>1040 ||\n    packet[0]!==1 || packet[1]<1 || packet[1]>7) return null\n  const v=viewOf(packet), id=v.getUint32(2)\n  if (!id || v.getUint16(10)!==packet.length-16 ||\n    v.getUint32(packet.length-4)!==crc32(packet.subarray(0,-4))) return null\n  return {type:packet[1],id,seq:v.getUint32(6),body:packet.subarray(12,-4)}\n}\n\nfunction safeName(name) {\n  const s=name.replace(/[\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069\\\\/:*?\"<>|]/g,'_')\n    .trim().replace(/^\\.+|[. ]+$/g,'')\n  return s || 'received.bin'\n}\nfunction metadata(file,hash,size,gzip,duplex) {\n  const utf=new TextEncoder(), name=utf.encode(safeName(file.name)), mime=utf.encode(file.type||'application/octet-stream')\n  if (name.length>767 || mime.length>180) throw Error('ファイル名または形式名が長すぎます。短くしてください。')\n  const bytes=new Uint8Array(44+name.length+mime.length), v=viewOf(bytes)\n  bytes[0]=+duplex | (+gzip<<1)\n  v.setUint32(1,file.size); v.setUint32(5,size); bytes.set(hash,9)\n  v.setUint16(41,name.length); bytes[43]=mime.length\n  bytes.set(name,44); bytes.set(mime,44+name.length)\n  return bytes\n}\nfunction readMeta(b) {\n  if (b.length<45 || b[0]>3) return null\n  const v=viewOf(b), size=v.getUint32(1), length=v.getUint32(5), n=v.getUint16(41), m=b[43]\n  const gzip=!!(b[0]&2)\n  if (size>LIMIT || length>LIMIT || !n || n>767 || m>180 || 44+n+m!==b.length ||\n    (gzip ? !length || length>=size : length!==size)) return null\n  const utf=new TextDecoder('utf-8',{fatal:true})\n  try {\n    const name=safeName(utf.decode(b.subarray(44,44+n)))\n    const mime=utf.decode(b.subarray(44+n))\n    if (!/^[\\x20-\\x7e]*$/.test(mime)) return null\n    return {name,mime,size,length,gzip,duplex:!!(b[0]&1),hash:b.slice(9,41),count:Math.ceil(length/BLOCK)}\n  } catch {return null}\n}\nasync function prepare(file,{duplex=true,compress=true}={}) {\n  if (file.size>LIMIT) throw Error('1 回に送れる上限は 32 MiB です。小さく分割してください。')\n  let data=new Uint8Array(await file.arrayBuffer())\n  const hash=await digest(data)\n  const textLike=/^text\\//i.test(file.type)||/\\.(txt|json|xml|html?|js|csv|md|log|svg|css|yaml|py|ts)$/i.test(file.name)\n  let gzip=false\n  if (compress && textLike && file.size>=256 && typeof CompressionStream==='function') {\n    try {\n      const zipped=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()\n      if (zipped.byteLength+16<data.length) {data=new Uint8Array(zipped); gzip=true}\n    } catch { /* Uncompressed transfer remains interoperable. */ }\n  }\n  const id=crypto.getRandomValues(new Uint32Array(1))[0] || 1\n  const info=metadata(file,hash,data.length,gzip,duplex)\n  const meta=readMeta(info)\n  if (!meta) throw Error('ファイル情報を確認してください。')\n  return {id,info,meta,data}\n}\nasync function restore(meta,data) {\n  if (data.length!==meta.length) throw Error('受信サイズが一致しません。')\n  if (meta.gzip) {\n    if (typeof DecompressionStream!=='function') throw Error('送信側で圧縮をオフにして再送してください。')\n    const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()\n    const original=new Uint8Array(meta.size)\n    let at=0\n    for (;;) {\n      const {value,done}=await reader.read()\n      if (done) break\n      if (at+value.length>original.length) {await reader.cancel(); throw Error('展開サイズが上限を超えました。')}\n      original.set(value,at); at+=value.length\n    }\n    if (at!==meta.size) throw Error('展開後のサイズが一致しません。')\n    data=original\n  }\n  if (!equal(await digest(data),meta.hash)) throw Error('SHA-256 が一致しません。受信をやり直してください。')\n  return data\n}\n\nreturn {T,BLOCK,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}\n})()\n// workers/codec.js\nconst module0=(()=>{\nconst {Demodulator,Resampler,modulate}=module1\nconst {parse}=module4\nlet modem,converter\nself.onmessage=({data})=>{\n  try {\n    if (data.rate) {\n      converter=new Resampler(data.rate)\n      modem=new Demodulator(({bytes,corrected,coded,snr,sync,points,p})=>{\n        const valid=!!parse(bytes)\n        self.postMessage({bytes,corrected,coded,snr,sync,points,p,valid},[bytes.buffer])\n      })\n    } else if (data.samples) {\n      modem.push(converter.feed(data.samples))\n    } else if (data.packet) {\n      const pcm=modulate(data.packet,data.p)\n      self.postMessage({pcm},[pcm.buffer])\n    }\n  } catch (e) { self.postMessage({error:e.message}) }\n}\n\nreturn {}\n})()\n})()","capture":"// Capture only. No microphone samples are copied into the output channel.\nclass Capture extends AudioWorkletProcessor {\n  constructor() {\n    super()\n    this.i=0\n    this.data=new Float32Array(1024)\n  }\n  process(inputs) {\n    const input=inputs[0]\n    if (!input?.length) return true\n    const left=input[0],right=input[1]||left\n    for (let k=0;k<left.length;k++) {\n      this.data[this.i++]=(left[k]+right[k])*0.5\n      if (this.i===this.data.length) {\n        this.port.postMessage(this.data,[this.data.buffer])\n        this.i=0\n        this.data=new Float32Array(1024)\n      }\n    }\n    return true\n  }\n}\nregisterProcessor('sonora-capture',Capture)\n"};
+(()=>{
+'use strict'
+// protocol/coding.js
+const module2=(()=>{
+// CRC-32/ISO-HDLC and CRC-16/CCITT-FALSE
+const crcTable = Uint32Array.from({length:256}, (_, x) => {
+  for (let i = 0; i < 8; i++) x = (x >>> 1) ^ (x & 1 ? 0xedb88320 : 0)
+  return x
+})
+function crc32(bytes) {
+  let c = -1
+  for (const b of bytes) c = (c >>> 8) ^ crcTable[(c ^ b) & 255]
+  return ~c >>> 0
+}
+function crc16(bytes) {
+  let c = 65535
+  for (const b of bytes) {
+    c ^= b << 8
+    for (let i = 0; i < 8; i++) c = ((c << 1) ^ (c & 32768 ? 0x1021 : 0)) & 65535
+  }
+  return c
+}
+
+// K=7, generators 171 and 133 octal, six terminating zeros.
+// Puncturing keeps both branches on even steps, only the first on odd ones.
+function parity(x) {
+  x ^= x >>> 4
+  x ^= x >>> 2
+  return (x ^ (x >>> 1)) & 1
+}
+const signA = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o171))
+const signB = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o133))
+const codedSize = (bytes, fast) => (bytes * 8 + 6) * (fast ? 1.5 : 2)
+function encode(bytes, fast = false) {
+  const bits = new Uint8Array(codedSize(bytes.length, fast))
+  let state = 0, j = 0
+  for (let i = 0; i < bytes.length * 8 + 6; i++) {
+    state = ((state << 1) & 126) | ((bytes[i >> 3] >> (7 - (i & 7))) & 1)
+    bits[j++] = signA[state] < 0
+    if (!fast || !(i & 1)) bits[j++] = signB[state] < 0
+  }
+  return bits
+}
+
+// Soft decisions, positive = zero. Store only one predecessor byte per state.
+function viterbi(soft, size, fast = false) {
+  const steps = size * 8 + 6
+  if (soft.length !== codedSize(size, fast)) throw Error('Invalid codeword size')
+  const path = new Uint8Array(steps * 64)
+  let prev = new Float32Array(64).fill(-Infinity), next = new Float32Array(64)
+  prev[0] = 0
+  for (let t = 0, j = 0; t < steps; t++) {
+    const a = soft[j++], b = fast && t % 2 ? 0 : soft[j++]
+    for (let s = 0; s < 64; s++) {
+      const m = a * signA[s] + b * signB[s], p = s >> 1
+      const left = prev[p] + m, right = prev[p+32] - m
+      const take = right > left
+      next[s] = take ? right : left
+      path[t*64+s] = take ? p+32 : p
+    }
+    const tmp = prev
+    prev = next
+    next = tmp
+  }
+  const bytes = new Uint8Array(size)
+  let state = 0
+  for (let t = steps - 1; t >= 0; t--) {
+    if (t < size * 8) bytes[t >> 3] |= (state & 1) << (7 - (t & 7))
+    state = path[t*64+state]
+  }
+  const code = encode(bytes, fast)
+  let corrected = 0
+  for (let i = 0; i < code.length; i++) corrected += code[i] !== +(soft[i] < 0)
+  return {bytes, corrected, coded: code.length}
+}
+
+// Deterministic Fisher-Yates permutation spreads bursts across trellis steps.
+function shuffle(input, reverse = false) {
+  const n = input.length, order = new Uint16Array(n)
+  const out = reverse ? new Float32Array(n) : new Uint8Array(n)
+  let seed=0xaef1235
+  for (let i=0;i<n;i++) {
+    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5
+    const j=(seed>>>0)%(i+1)
+    order[i]=order[j]; order[j]=i
+  }
+  let x=0xace1
+  for (let i=0;i<n;i++) {
+    x = (x >>> 1) ^ ((x & 1) ? 0xb400 : 0)
+    if (reverse) out[order[i]] = x & 1 ? -input[i] : input[i]
+    else out[i] = input[order[i]] ^ (x & 1)
+  }
+  return out
+}
+
+return {crc32,crc16,codedSize,encode,viterbi,shuffle}
+})()
+// protocol/frame.js
+const module1=(()=>{
+const {crc32}=module2
+
+const T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})
+const BLOCK=128, LIMIT=32*1024*1024
+const viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)
+const equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])
+const hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
+const digest = async b => new Uint8Array(await crypto.subtle.digest('SHA-256',b))
+
+function frame(type,id,seq,body=new Uint8Array()) {
+  if (!Number.isInteger(seq) || seq<0 || seq>0xffffffff || !id || type<1 || type>7 ||
+    !(body instanceof Uint8Array) || body.length>1024) throw Error('Invalid frame')
+  const packet=new Uint8Array(16+body.length), v=viewOf(packet)
+  packet[0]=1; packet[1]=type
+  v.setUint32(2,id); v.setUint32(6,seq); v.setUint16(10,body.length)
+  packet.set(body,12)
+  v.setUint32(packet.length-4,crc32(packet.subarray(0,-4)))
+  return packet
+}
+
+function parse(packet) {
+  if (!(packet instanceof Uint8Array) || packet.length<16 || packet.length>1040 ||
+    packet[0]!==1 || packet[1]<1 || packet[1]>7) return null
+  const v=viewOf(packet), id=v.getUint32(2)
+  if (!id || v.getUint16(10)!==packet.length-16 ||
+    v.getUint32(packet.length-4)!==crc32(packet.subarray(0,-4))) return null
+  return {type:packet[1],id,seq:v.getUint32(6),body:packet.subarray(12,-4)}
+}
+
+function safeName(name) {
+  const s=name.replace(/[\u0000-\u001f\u007f-\u009f\u202a-\u202e\u2066-\u2069\\/:*?"<>|]/g,'_')
+    .trim().replace(/^\.+|[. ]+$/g,'')
+  return s || 'received.bin'
+}
+function metadata(file,hash,size,gzip,duplex) {
+  const utf=new TextEncoder(), name=utf.encode(safeName(file.name)), mime=utf.encode(file.type||'application/octet-stream')
+  if (name.length>767 || mime.length>180) throw Error('ファイル名または形式名が長すぎます。短くしてください。')
+  const bytes=new Uint8Array(44+name.length+mime.length), v=viewOf(bytes)
+  bytes[0]=+duplex | (+gzip<<1)
+  v.setUint32(1,file.size); v.setUint32(5,size); bytes.set(hash,9)
+  v.setUint16(41,name.length); bytes[43]=mime.length
+  bytes.set(name,44); bytes.set(mime,44+name.length)
+  return bytes
+}
+function readMeta(b) {
+  if (b.length<45 || b[0]>3) return null
+  const v=viewOf(b), size=v.getUint32(1), length=v.getUint32(5), n=v.getUint16(41), m=b[43]
+  const gzip=!!(b[0]&2)
+  if (size>LIMIT || length>LIMIT || !n || n>767 || m>180 || 44+n+m!==b.length ||
+    (gzip ? !length || length>=size : length!==size)) return null
+  const utf=new TextDecoder('utf-8',{fatal:true})
+  try {
+    const name=safeName(utf.decode(b.subarray(44,44+n)))
+    const mime=utf.decode(b.subarray(44+n))
+    if (!/^[\x20-\x7e]*$/.test(mime)) return null
+    return {name,mime,size,length,gzip,duplex:!!(b[0]&1),hash:b.slice(9,41),count:Math.ceil(length/BLOCK)}
+  } catch {return null}
+}
+async function prepare(file,{duplex=true,compress=true}={}) {
+  if (file.size>LIMIT) throw Error('1 回に送れる上限は 32 MiB です。小さく分割してください。')
+  let data=new Uint8Array(await file.arrayBuffer())
+  const hash=await digest(data)
+  const textLike=/^text\//i.test(file.type)||/\.(txt|json|xml|html?|js|csv|md|log|svg|css|yaml|py|ts)$/i.test(file.name)
+  let gzip=false
+  if (compress && textLike && file.size>=256 && typeof CompressionStream==='function') {
+    try {
+      const zipped=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()
+      if (zipped.byteLength+16<data.length) {data=new Uint8Array(zipped); gzip=true}
+    } catch { /* Uncompressed transfer remains interoperable. */ }
+  }
+  const id=crypto.getRandomValues(new Uint32Array(1))[0] || 1
+  const info=metadata(file,hash,data.length,gzip,duplex)
+  const meta=readMeta(info)
+  if (!meta) throw Error('ファイル情報を確認してください。')
+  return {id,info,meta,data}
+}
+async function restore(meta,data) {
+  if (data.length!==meta.length) throw Error('受信サイズが一致しません。')
+  if (meta.gzip) {
+    if (typeof DecompressionStream!=='function') throw Error('送信側で圧縮をオフにして再送してください。')
+    const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()
+    const original=new Uint8Array(meta.size)
+    let at=0
+    for (;;) {
+      const {value,done}=await reader.read()
+      if (done) break
+      if (at+value.length>original.length) {await reader.cancel(); throw Error('展開サイズが上限を超えました。')}
+      original.set(value,at); at+=value.length
+    }
+    if (at!==meta.size) throw Error('展開後のサイズが一致しません。')
+    data=original
+  }
+  if (!equal(await digest(data),meta.hash)) throw Error('SHA-256 が一致しません。受信をやり直してください。')
+  return data
+}
+
+return {T,BLOCK,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}
+})()
+// modem/fft.js
+const module5=(()=>{
+// In-place radix-2 FFT. One plan per supported transform length.
+const plans = new Map()
+function plan(n) {
+  if (plans.has(n)) return plans.get(n)
+  if (n < 2 || (n & (n-1))) throw Error('FFT length')
+  const cos = new Float64Array(n/2), sin = new Float64Array(n/2), rev = new Uint16Array(n)
+  for (let i=0; i<n/2; i++) {
+    cos[i] = Math.cos(2*Math.PI*i/n)
+    sin[i] = Math.sin(2*Math.PI*i/n)
+  }
+  for (let i=1; i<n; i++) rev[i] = (rev[i>>1] >> 1) | ((i & 1) * n/2)
+  const p = {cos, sin, rev}
+  plans.set(n, p)
+  return p
+}
+function fft(re, im, inverse = false) {
+  const n = re.length, {cos,sin,rev} = plan(n)
+  for (let i=0; i<n; i++) {
+    const j=rev[i]
+    if (j <= i) continue
+    let x=re[i]; re[i]=re[j]; re[j]=x
+    x=im[i]; im[i]=im[j]; im[j]=x
+  }
+  for (let h=1; h<n; h*=2) {
+    const step=n/(2*h)
+    for (let i=0; i<n; i+=2*h) {
+      for (let k=0; k<h; k++) {
+        const a=i+k, b=a+h, c=cos[k*step], s=inverse ? sin[k*step] : -sin[k*step]
+        const x=c*re[b]-s*im[b], y=s*re[b]+c*im[b]
+        re[b]=re[a]-x; im[b]=im[a]-y
+        re[a]+=x; im[a]+=y
+      }
+    }
+  }
+  if (inverse) for (let i=0; i<n; i++) { re[i]/=n; im[i]/=n }
+}
+
+return {fft}
+})()
+// modem/ofdm.js
+const module4=(()=>{
+const {fft}=module5
+const {crc16, encode, viterbi, shuffle, codedSize}=module2
+
+const RATE = 24000
+// Each group of 9 adjacent bins contains one central pilot.
+const profiles = {
+  robust: {n:512, low:24, groups:10, q:false, fast:false, long:true, blocks:1},
+  normal: {n:512, low:22, groups:14, q:true, fast:false, long:false, blocks:3},
+  rapid:  {n:256, low:12, groups:11, q:true, fast:false, long:false, blocks:6},
+  turbo:  {n:256, low:12, groups:11, q:true, fast:true, long:false, blocks:6}
+}
+const control = profiles.robust
+const cp = p => p.n / (p.long ? 2 : 4)
+const baud = p => RATE / (p.n + cp(p))
+const rawRate = p => baud(p) * p.groups * (p.q ? 16 : 8)
+const band = p => [p.low, p.low + p.groups*9-1].map(i => Math.round(i*RATE/p.n))
+const MAX_PACKET = 1040
+function validProfile(p) {
+  return [256,512,1024].includes(p.n) && Number.isInteger(p.groups) &&
+    p.groups >= 4 && p.groups <= 28 && Number.isInteger(p.low) && p.low >= 4 &&
+    p.low <= 255 && (p.low + 9*p.groups)*RATE/p.n <= 11000
+}
+function phyHeader(p, size) {
+  if (!validProfile(p) || size < 1 || size > MAX_PACKET) throw Error('Invalid modem parameters')
+  const a = new Uint8Array([0xd3, Math.log2(p.n/256) | (+p.q<<2) | (+p.fast<<3) | (+p.long<<4),
+    p.low, p.groups, size>>8, size, 0, 0])
+  const c=crc16(a.subarray(0,6))
+  a[6]=c>>8; a[7]=c
+  return a
+}
+function parsePhy(a) {
+  if (a[0] !== 0xd3 || a[1] > 31 || crc16(a.subarray(0,6)) !== (a[6]<<8 | a[7])) return null
+  const p={n:256<<(a[1]&3), q:!!(a[1]&4), fast:!!(a[1]&8), long:!!(a[1]&16), low:a[2], groups:a[3]}
+  const size=a[4]*256+a[5]
+  if (!validProfile(p) || size < 1 || size > MAX_PACKET || sectionLength(size,p) > RATE*6) return null
+  return {p,size}
+}
+
+const chirp = Float32Array.from({length:768}, (_,i) =>
+  0.42 * Math.sin(2*Math.PI*(950*i + 2800*i*i/768)/RATE) * Math.min(1,i/42,(767-i)/42))
+const chirpPower = chirp.reduce((s,x)=>s+x*x,0)
+const LEAD=240, GUARD=192, TAIL=288
+function sectionLength(size,p) {
+  const symbols=Math.ceil(codedSize(size,p.fast) / (p.groups * (p.q ? 16 : 8)))
+  return (symbols+1)*(p.n+cp(p))
+}
+const HEAD = chirp.length + GUARD + sectionLength(8,control)
+const samplesFor = (size,p) => LEAD + HEAD + sectionLength(size,p) + TAIL
+
+function emitSection(out, offset, data, p) {
+  const bits=shuffle(encode(data,p.fast)), {n,low,groups,q}=p, prefix=cp(p), width=9*groups
+  const re=new Float64Array(n), im=new Float64Array(n), phase=new Float64Array(width)
+  let seed=0x5921
+  function rand() {
+    seed=(Math.imul(1664525,seed)+1013904223)>>>0
+    return seed/4294967296
+  }
+  const gain=0.225*n/Math.sqrt(2*width)
+  for (let j=0, sym=0; j<bits.length; sym++) {
+    re.fill(0); im.fill(0)
+    for (let b=0; b<width; b++) {
+      if (!sym) phase[b]=2*Math.PI*rand()
+      else if (b%9 !== 4) {
+        const a=bits[j++] ?? +(rand()>0.5)
+        if (q) {
+          const d=bits[j++] ?? +(rand()>0.5)
+          phase[b]+=Math.atan2(1-2*d,1-2*a)
+        } else phase[b]+=Math.PI*a
+      }
+      const k=low+b
+      re[k]=re[n-k]=Math.cos(phase[b])
+      im[k]=Math.sin(phase[b]); im[n-k]=-im[k]
+    }
+    fft(re,im,true)
+    for (let i=-prefix; i<n; i++) {
+      const v=gain*re[(i+n)%n]
+      out[offset++]=Math.max(-0.86,Math.min(0.86,v))*Math.min(1,(i+prefix)/12)
+    }
+  }
+  return offset
+}
+
+function modulate(data, p=control) {
+  const h=phyHeader(p,data.length)
+  if (sectionLength(data.length,p)>6*RATE) throw Error('Packet exceeds six seconds')
+  const out=new Float32Array(samplesFor(data.length,p))
+  out.set(chirp,LEAD)
+  const next=emitSection(out,LEAD+chirp.length+GUARD,h,control)
+  emitSection(out,next,data,p)
+  return out
+}
+
+// Differential detection. Estimate common phase and phase slope independently
+// in each symbol from two groups of known, stationary pilots.
+function readSection(x, offset, size, p) {
+  const {n,low,groups,q}=p, prefix=cp(p), width=9*groups
+  let re=new Float64Array(n), im=new Float64Array(n)
+  let pr=new Float64Array(n), pi=new Float64Array(n)
+  const dx=new Float64Array(width), dy=new Float64Array(width)
+  const soft=new Float32Array(codedSize(size,p.fast)), points=[]
+  let err=0, weight=0
+  for (let sym=0,j=0; j<soft.length; sym++,offset+=n+prefix) {
+    const start=offset+prefix-Math.round(prefix*0.23)
+    re.set(x.subarray(start,start+n)); im.fill(0)
+    fft(re,im)
+    if (sym) {
+      let ar=0,ai=0,br=0,bi=0,total=0
+      for (let b=0; b<width; b++) {
+        const k=low+b
+        const r=dx[b]=re[k]*pr[k]+im[k]*pi[k], t=dy[b]=im[k]*pr[k]-re[k]*pi[k]
+        total+=Math.sqrt(r*r+t*t)
+        if (b%9===4) {
+          if (b<width/2) {ar+=r; ai+=t}
+          else {br+=r; bi+=t}
+        }
+      }
+      const avg=Math.max(1e-12,total/width)
+      const left=Math.atan2(ai,ar), delta=Math.atan2(bi*ar-br*ai,br*ar+bi*ai)
+      for (let b=0; b<width && j<soft.length; b++) {
+        const angle=left+delta*(0.5+0.35*(2*b/width-1))
+        const c=Math.cos(angle), s=Math.sin(angle)
+        const r=dx[b]*c+dy[b]*s, t=dy[b]*c-dx[b]*s
+        const amp=Math.sqrt(r*r+t*t)+1e-15
+        if (b%9===4) {
+          err+=(1-r/amp)*amp
+          weight+=amp
+          continue
+        }
+        // Limit narrowband interferers without over-weighting faded carriers.
+        const w=1/Math.max(0.7*avg,amp)
+        soft[j++]=r*w
+        if (q) soft[j++]=t*w
+        if (points.length<320 && amp>0.2*avg) points.push(r/amp,t/amp)
+      }
+    }
+    let tmp=re; re=pr; pr=tmp
+    tmp=im; im=pi; pi=tmp
+  }
+  return {...viterbi(shuffle(soft,true),size,p.fast), soft, points,
+    snr:Math.min(50,10*Math.log10((weight+1e-12)/(2*Math.max(0,err)+1e-12)))}
+}
+
+// Normalized matched filter, evaluated at every sample. The first threshold
+// crossing opens a short search window to locate the strongest nearby path.
+function findChirp(x, from=0, until=x.length) {
+  const n=chirp.length, last=until-n
+  if (from>last) return null
+  let energy=0, score=0, best=-1, end=last
+  for (let j=0; j<n; j++) energy+=x[from+j]**2
+  for (let i=from; i<=end; i++) {
+    if (i>from) energy+=x[i+n-1]**2-x[i-1]**2
+    if (energy < 1e-8) continue
+    let sum=0
+    for (let j=0; j<n; j+=2) sum+=x[i+j]*chirp[j]+x[i+j+1]*chirp[j+1]
+    const r=sum*sum/(energy*chirpPower)
+    if (r>0.0484 && r>score) {
+      if (!score) end=Math.min(last,i+105)
+      score=r; best=i
+    }
+  }
+  return best<0 ? null : {at:best, sync:Math.sqrt(score)}
+}
+
+// Bounded sliding input with retained partial header/body across callbacks.
+class Demodulator {
+  constructor(onFrame) {
+    this.onFrame=onFrame
+    this.buf=new Float32Array(RATE*7)
+    this.used=0; this.pos=0; this.pending=null
+    this.badHeaders=0
+  }
+  push(samples) {
+    for (let i=0;i<samples.length;i+=4096) {
+      const chunk=samples.subarray(i,i+4096)
+      this.buf.set(chunk,this.used)
+      this.used+=chunk.length
+      this.scan()
+      if (this.pos>=4096) {
+        this.buf.copyWithin(0,this.pos,this.used)
+        this.used-=this.pos; this.pos=0
+      }
+    }
+  }
+  scan() {
+    for (;;) {
+      if (!this.pending) {
+        if (this.used-this.pos<HEAD) return
+        const match=findChirp(this.buf,this.pos,this.used-HEAD+chirp.length)
+        if (!match) {this.pos=this.used-HEAD+1; return}
+        this.pos=match.at
+        const h=readSection(this.buf,this.pos+chirp.length+GUARD,8,control)
+        const meta=parsePhy(h.bytes)
+        if (!meta) { this.pos+=120; this.badHeaders++; continue }
+        this.pending={...meta, sync:match.sync, length:HEAD+sectionLength(meta.size,meta.p)}
+      }
+      const {p,size,sync,length}=this.pending
+      if (this.used-this.pos<length) return
+      const result=readSection(this.buf,this.pos+HEAD,size,p)
+      this.pos+=length-24
+      this.pending=null
+      this.onFrame({...result,p,sync})
+    }
+  }
+}
+
+// Fractional source position survives arbitrary input chunk boundaries.
+class Resampler {
+  constructor(source, target=RATE) {
+    this.step=source/target
+    this.pos=0; this.last=0
+  }
+  feed(x) {
+    if (!x.length || this.step===1) return x
+    const out=new Float32Array(Math.ceil((x.length+1)/this.step)+1)
+    let j=0, pos=this.pos
+    for (;pos<x.length-1;pos+=this.step) {
+      const i=Math.floor(pos), a=i<0?this.last:x[i]
+      out[j++]=a+(x[i+1]-a)*(pos-i)
+    }
+    this.last=x[x.length-1]
+    this.pos=pos-x.length
+    return out.subarray(0,j)
+  }
+}
+
+return {RATE,profiles,control,cp,baud,rawRate,band,MAX_PACKET,validProfile,chirp,samplesFor,modulate,findChirp,Demodulator,Resampler}
+})()
+// protocol/transfer.js
+const module3=(()=>{
+const {T,BLOCK,viewOf,equal,frame,parse,readMeta,restore}=module1
+const {control,profiles,samplesFor,RATE,validProfile}=module4
+
+const names=['robust','normal','rapid','turbo']
+const windows=[6,18,24,30]
+const maskFor=count=>2**count-1
+const clampByte=x=>Math.max(0,Math.min(255,Math.round(x)))
+
+// Accept one session at a time. Every reply is solicited by a numbered poll.
+class Receiver {
+  constructor() {
+    this.id=null; this.received=0; this.missing=0; this.seen=0; this.verified=null
+    this.quality=null
+  }
+  async accept(packet, stats={}) {
+    const f=parse(packet)
+    if (!f || (this.id && this.id!==f.id)) return null
+    const {type,id,seq,body}=f
+    if (type===T.START || type===T.METADATA) {
+      if (this.id || seq!==0) return null
+      const meta=readMeta(body)
+      if (!meta) return null
+      if (meta.gzip && typeof DecompressionStream!=='function') throw Error('送信側で圧縮をオフにしてください。')
+      this.meta=meta; this.id=id
+      this.data=new Uint8Array(meta.length); this.got=new Uint8Array(meta.count)
+      this.measure(stats)
+      if (!meta.count) await this.verify()
+      return null
+    }
+    if (!this.id) return null
+    if (type===T.DATA && !this.verified) {
+      const end=seq*BLOCK+body.length
+      if (!body.length || end>this.meta.length || (body.length%BLOCK && end!==this.meta.length)) return null
+      this.measure(stats)
+      for (let j=0;j<body.length;j+=BLOCK) {
+        const index=seq+j/BLOCK
+        this.seen=Math.max(this.seen,index+1)
+        if (this.got[index]) continue
+        this.got[index]=1
+        const part=body.subarray(j,j+BLOCK)
+        this.data.set(part,index*BLOCK)
+        this.received+=part.length
+      }
+      this.missing=this.seen-Math.ceil(this.received/BLOCK)
+      if (this.received===this.meta.length) await this.verify()
+      return null
+    }
+    if (type!==T.CONTROL || !this.meta.duplex || body.length!==3) return null
+    const count=body[0]
+    if (count>30 || seq+count>this.meta.count || (!count && seq)) return null
+    let mask=0
+    for (let i=0;i<count;i++) if (!this.got[seq+i]) mask|=1<<i
+    this.seen=Math.max(this.seen,seq+count)
+    this.missing=this.seen-Math.ceil(this.received/BLOCK)
+    const ack=new Uint8Array(this.verified?17:9)
+    ack.set(body.subarray(1)); viewOf(ack).setUint32(2,mask)
+    const {snr,ber,sync}=this.quality
+    ack[6]=clampByte(snr+32); ack[7]=clampByte(ber*1000); ack[8]=clampByte(sync*255)
+    if (this.verified) ack.set(this.meta.hash.subarray(0,8),9)
+    return frame(this.verified?T.COMPLETE:mask?T.NACK:T.ACK,id,seq,ack)
+  }
+  measure({snr=15,corrected=0,coded=1,sync=1}) {
+    const q={snr,ber:corrected/coded,sync}
+    if (this.quality) for (const k in q) q[k]=0.65*this.quality[k]+0.35*q[k]
+    this.quality=q
+  }
+  async verify() {
+    this.verified=await restore(this.meta,this.data)
+    this.data=null
+  }
+}
+
+class Adaptation {
+  constructor(){ this.level=1; this.good=0; this.cool=0 }
+  observe({mask,snr,ber,sync},count=1) {
+    // One isolated lost packet with otherwise clean telemetry is often a
+    // transient interruption. Retry it once at the current modulation.
+    let holes=0
+    for (let bits=mask;bits;bits&=bits-1) holes++
+    if (mask && holes/count<=0.2 && !this.cool && snr>=9 && ber<0.025 && sync>=0.42) {
+      this.good=0; this.cool=2
+      return
+    }
+    if (mask || ber>0.055 || snr<7 || sync<0.28) {
+      this.level=Math.max(0,this.level-1); this.good=0; this.cool=2
+    } else if (this.cool) this.cool--
+    else if (snr>=(this.level>=2?19:13) && ber<0.012 && sync>0.48) {
+      if (++this.good>=2) {this.level=Math.min(3,this.level+1); this.good=0; this.cool=1}
+    } else this.good=0
+  }
+}
+
+function packetBlocks(p) {
+  if (!validProfile(p)) throw Error('周波数帯域とシンボルレートの組み合わせを確認してください。')
+  for (let k=Math.min(8,p.blocks);k>0;k--) {
+    if (samplesFor(k*BLOCK+16,p)<RATE*2.5) return k
+  }
+  if (samplesFor(BLOCK+16,p)<RATE*6) return 1
+  throw Error('帯域幅を広げてください。')
+}
+
+function estimate(length,p,duplex=true,repeats=2) {
+  const per=packetBlocks(p)*BLOCK
+  const data=Math.floor(length/per)*samplesFor(per+16,p)+(length%per?samplesFor(length%per+16,p):0)
+  const cycles=Math.ceil(length/(BLOCK*(windows[names.findIndex(k=>profiles[k]===p)]||18)))
+  const start=samplesFor(96,control)
+  const round=(samplesFor(19,control)+samplesFor(25,control))/RATE+0.32
+  return duplex?(start+data)/RATE+(1+cycles)*round:repeats*(data+2*start)/RATE
+}
+
+function feedback(packet,file,seq,token,count) {
+  const f=parse(packet)
+  if (!f || f.id!==file.id || seq!==f.seq || ![T.ACK,T.NACK,T.COMPLETE].includes(f.type)) return null
+  const b=f.body, complete=f.type===T.COMPLETE
+  if (b.length!==(complete?17:9) || viewOf(b).getUint16(0)!==token) return null
+  const mask=viewOf(b).getUint32(2)
+  if (mask>maskFor(count) || !!mask!==(f.type===T.NACK) ||
+    (complete && !equal(b.subarray(9),file.meta.hash.subarray(0,8)))) return null
+  return {mask,complete,snr:b[6]-32,ber:b[7]/1000,sync:b[8]/255}
+}
+
+// io.play waits for the end of the sound. io.wait resolves only a matching reply.
+async function transmit(file,io,{mode='auto',custom,repeats=2}={}) {
+  const {id,meta,info,data}=file, auto=new Adaptation()
+  const selected=()=> mode==='custom'? custom : profiles[mode==='auto'?names[auto.level]:mode]
+  const status={bytes:0,retries:0,polls:0,loss:0,rounds:0,pass:1}
+  const update=()=>io.progress?.({...status,p:selected()})
+  let token=0
+  async function send(type,seq,body,p=control) {
+    await io.checkpoint?.()
+    await io.play(frame(type,id,seq,body),p,type)
+  }
+  async function poll(base,count) {
+    for (let attempt=0;attempt<3;attempt++) {
+      token=(token+1)&65535
+      status.polls++
+      if (attempt) {status.retries++; update()}
+      await send(T.CONTROL,base,new Uint8Array([count,token>>8,token]))
+      const result=await io.wait(packet=>feedback(packet,file,base,token,count),2400)
+      if (result) return result
+      if (!count && attempt===1) {status.retries++; await send(T.START,0,info)}
+    }
+    throw Error('応答がありません。相手の受信状態と両端末の音量を確認するか、一方向を選んでください。')
+  }
+  async function batch(base,count,mask,p,repeat) {
+    const limit=packetBlocks(p)
+    for (let i=0;i<count;) {
+      if (!(mask & (1<<i))) {i++; continue}
+      const first=i
+      while (i<count && (mask & (1<<i)) && i-first<limit) i++
+      const seq=base+first, end=Math.min(data.length,(base+i)*BLOCK)
+      if (repeat) status.retries++
+      await send(T.DATA,seq,data.subarray(seq*BLOCK,end),p)
+      if (!repeat) status.bytes=end
+      update()
+    }
+  }
+  update()
+  if (!meta.duplex) {
+    for (let pass=1;pass<=repeats;pass++) {
+      status.pass=pass; status.bytes=0; update()
+      await send(T.START,0,info)
+      await send(T.METADATA,0,info)
+      for (let base=0;base<meta.count;base+=24) {
+        const n=Math.min(24,meta.count-base)
+        await batch(base,n,maskFor(n),selected(),false)
+      }
+    }
+    return {...status,confirmed:false}
+  }
+  await send(T.START,0,info)
+  const handshake=await poll(0,0)
+  if (handshake.complete) return {...status,bytes:meta.length,confirmed:true}
+  if (mode==='auto' && (handshake.snr<11 || handshake.ber>0.025 || handshake.sync<0.35)) auto.level=0
+  for (let base=0;base<meta.count;) {
+    const level=mode==='auto'?auto.level:names.indexOf(mode)
+    const n=Math.min(windows[level]||18,meta.count-base)
+    let mask=maskFor(n)
+    for (let round=0;mask;round++) {
+      if (round>=6) throw Error('再送の上限に達しました。端末を近づけて安定モードをお試しください。')
+      await batch(base,n,mask,round>=2?control:selected(),round>0)
+      const result=await poll(base,n)
+      if (result.complete) return {...status,bytes:meta.length,confirmed:true}
+      mask=result.mask
+      status.rounds++
+      if (mask) status.loss++
+      if (mode==='auto') auto.observe(result,n)
+      update()
+    }
+    base+=n
+  }
+  // A plain ACK never authorizes reporting a verified file.
+  throw Error('受信側の SHA-256 確認が届きませんでした。')
+}
+
+return {Receiver,Adaptation,packetBlocks,estimate,transmit}
+})()
+// audio/port.js
+const module6=(()=>{
+const {RATE,chirp}=module4
+const AudioEngine = globalThis.AudioContext || globalThis.webkitAudioContext
+
+function audioError(e) {
+  if (!globalThis.isSecureContext) return 'HTTPS または localhost で開いてください。ローカルの HTML ではマイクを使えない場合があります。'
+  const messages={
+    NotAllowedError:'マイクまたは音声の使用が拒否されました。ブラウザと端末の設定で許可してから再開してください。',
+    SecurityError:'ブラウザの権限を確認し、ページを直接開いてください。',
+    NotFoundError:'音声デバイスが見つかりません。端末に接続して「既定」を選んでください。',
+    NotReadableError:'マイクを開けません。他の通話・録音アプリを閉じてください。',
+    OverconstrainedError:'選択した入力設定を使えません。デバイスやサンプルレートを「自動」に戻してください。'
+  }
+  return messages[e.name] || e.message || String(e)
+}
+const delay=ms=>new Promise(resolve=>setTimeout(resolve,ms))
+function stopped() {return new DOMException('停止しました','AbortError')}
+class SoundPort {
+  constructor(settings,onFrame,onError,onState) {
+    this.settings=settings
+    this.onFrame=onFrame; this.onError=onError; this.onState=onState
+    this.urls=[]; this.pending=[]; this.stopped=false
+  }
+  asset(name) {
+    const src=globalThis.sonoraEmbedded?.[name]
+    if (!src) return './'+name+'.js'
+    const url=URL.createObjectURL(new Blob([src],{type:'text/javascript'}))
+    this.urls.push(url)
+    return url
+  }
+  check() {if (this.stopped) throw stopped()}
+  async open(input) {
+    if (!AudioEngine) throw Error('Web Audio に対応したブラウザで開いてください。')
+    const s=this.settings
+    const ctx=this.ctx=new AudioEngine({latencyHint:'interactive'})
+    ctx.onstatechange=()=>{if (!this.stopped) this.onState?.(ctx.state)}
+    await ctx.resume()
+    this.check()
+    this.monitor=ctx.createAnalyser()
+    this.monitor.fftSize=2048; this.monitor.smoothingTimeConstant=0.52
+    this.output=ctx.createGain(); this.output.gain.value=s.volume
+    this.output.connect(ctx.destination)
+    this.output.connect(this.monitor)
+    if (s.sink && ctx.setSinkId) {
+      try {await ctx.setSinkId(s.sink)} catch {throw Error('出力を切り替えられません。既定のスピーカーを選択してください。')}
+    }
+    this.check()
+    this.worker=new Worker(this.asset('codec'))
+    this.worker.onerror=()=>this.onError(Error('音声処理を開始できません。ページを再読み込みしてください。'))
+    this.worker.onmessage=({data})=>{
+      if (this.stopped) return
+      if (data.error) {this.onError(Error(data.error)); return}
+      if (data.pcm) {this.encoder?.resolve(data.pcm); this.encoder=null;return}
+      if (!this.speaking) {
+        if (data.valid && this.waiter) {
+          const result=this.waiter.match(data.bytes)
+          if (result) this.waiter.resolve(result)
+        }
+        this.onFrame(data)
+      }
+    }
+    if (input) await this.startInput()
+    this.check()
+    if (ctx.state!=='running') this.onState?.(ctx.state)
+  }
+  async startInput() {
+    const {ctx,settings:s}=this
+    if (!navigator.mediaDevices?.getUserMedia) throw Error('マイクが使えません。HTTPS のページを Safari または Chrome で直接開いてください。')
+    const device=s.mic?{deviceId:{exact:s.mic}}:{}
+    const request={...device,channelCount:{ideal:s.channels},echoCancellation:{ideal:s.echo},
+      noiseSuppression:{ideal:s.noise},autoGainControl:{ideal:s.agc}}
+    if (s.rate) request.sampleRate={ideal:s.rate}
+    let stream
+    try {stream=await navigator.mediaDevices.getUserMedia({audio:request})}
+    catch(e) {
+      if (!['OverconstrainedError','TypeError'].includes(e.name)) throw e
+      stream=await navigator.mediaDevices.getUserMedia({audio:Object.keys(device).length?device:true})
+    }
+    if (this.stopped) {stream.getTracks().forEach(t=>t.stop());throw stopped()}
+    this.stream=stream
+    const track=stream.getAudioTracks()[0]
+    this.actual=track.getSettings?.() || {}
+    track.onended=()=>{if (!this.stopped) this.onError(Error('マイクが切断されました。再接続してください。'))}
+    const source=ctx.createMediaStreamSource(stream)
+    const filter=ctx.createBiquadFilter()
+    filter.type='highpass'; filter.frequency.value=300; filter.Q.value=0.707
+    this.input=ctx.createGain(); this.input.gain.value=s.gain
+    source.connect(filter).connect(this.input)
+    this.input.connect(this.monitor)
+    this.worker.postMessage({rate:ctx.sampleRate})
+    const streamChunk=samples=>{
+      if (!this.stopped && !this.speaking) this.worker.postMessage({samples},[samples.buffer])
+    }
+    if (ctx.audioWorklet && globalThis.AudioWorkletNode) {
+      try {
+        await ctx.audioWorklet.addModule(this.asset('capture'))
+        this.check()
+        this.tap=new AudioWorkletNode(ctx,'sonora-capture',{outputChannelCount:[1]})
+        this.tap.port.onmessage=e=>streamChunk(e.data)
+        this.tap.onprocessorerror=()=>this.onError(Error('音声入力が中断されました。もう一度開始してください。'))
+        this.pipeline='AudioWorklet'
+      } catch { this.check() }
+    }
+    if (!this.tap) {
+      if (!ctx.createScriptProcessor) throw Error('音声入力に対応したブラウザを使用してください。')
+      this.tap=ctx.createScriptProcessor(2048,1,1)
+      this.tap.onaudioprocess=e=>streamChunk(e.inputBuffer.getChannelData(0).slice())
+      this.pipeline='ScriptProcessor'
+    }
+    const mute=ctx.createGain()
+    mute.gain.value=0
+    this.input.connect(this.tap).connect(mute).connect(ctx.destination)
+  }
+  async play(packet,p) {
+    this.check()
+    const pcm=await new Promise((resolve,reject)=>{
+      this.encoder={resolve,reject}
+      this.worker.postMessage({packet,p})
+    })
+    return this.speak(pcm)
+  }
+  async test() {
+    const x=new Float32Array(RATE*0.48)
+    for (let i=0;i<3;i++) x.set(chirp,1000+i*3600)
+    await this.speak(x)
+  }
+  async speak(pcm) {
+    this.check()
+    const ctx=this.ctx, buffer=ctx.createBuffer(1,pcm.length,RATE)
+    buffer.copyToChannel(pcm,0)
+    const node=this.source=ctx.createBufferSource()
+    node.buffer=buffer
+    node.connect(this.output)
+    this.speaking=true
+    if (this.input) this.input.gain.value=0
+    await new Promise((resolve,reject)=>{
+      this.playing={reject}
+      node.onended=resolve
+      node.start()
+    })
+    this.playing=null; this.check()
+    this.speaking=false
+    if (this.input) {
+      this.input.gain.value=this.settings.gain
+      this.worker.postMessage({rate:ctx.sampleRate})
+    }
+    node.disconnect()
+    this.source=null
+  }
+  wait(match,ms) {
+    this.check()
+    return new Promise((resolve,reject)=>{
+      const timer=setTimeout(()=>finish(null),ms)
+      const finish=value=>{clearTimeout(timer);this.waiter=null;resolve(value)}
+      this.waiter={match,resolve:finish,reject,timer}
+    })
+  }
+  close() {
+    if (this.stopped) return
+    this.stopped=true
+    const e=stopped()
+    for (const task of [this.waiter,this.encoder,this.playing]) task?.reject(e)
+    clearTimeout(this.waiter?.timer)
+    this.stream?.getTracks().forEach(t=>t.stop())
+    this.worker?.terminate()
+    if (this.tap?.port) this.tap.port.close()
+    try {this.source?.stop()} catch {}
+    this.ctx?.close().catch(()=>{})
+    this.urls.forEach(url=>URL.revokeObjectURL(url))
+  }
+}
+
+return {AudioEngine,audioError,delay,SoundPort}
+})()
+// ui/display.js
+const module8=(()=>{
+const $=id=>document.getElementById(id)
+function size(n) {
+  if (n>=1048576) return (n/1048576).toFixed(2)+' MiB'
+  if (n>=1024) return (n/1024).toFixed(1)+' KiB'
+  return Math.round(n)+' B'
+}
+function duration(sec) {
+  if (!Number.isFinite(sec)) return '—'
+  sec=Math.max(0,Math.ceil(sec))
+  const pad=x=>String(x).padStart(2,'0')
+  return (sec>=3600?Math.floor(sec/3600)+':':'')+pad(Math.floor(sec/60)%60)+':'+pad(sec%60)
+}
+function icons() {
+  const paths={
+    help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M9 9a3 3 0 1 1 4.4 2.7Q12 12.5 12 14 M12 17h.01',
+    gear:'M9 4 10 2h4l1 2 2 1 2.4-.2 2 3.6L20 11v2l1.4 2.6-2 3.6L17 19l-2 1-1 2h-4l-1-2-2-1-2.4.2-2-3.6L4 13v-2L2.6 8.4l2-3.6L7 5z M16 12a4 4 0 1 1-8 0 4 4 0 1 1 8 0',
+    up:'M12 16V3 M6 9l6-6 6 6 M3 15v5h18v-5',down:'M12 3v13 M6 10l6 6 6-6 M3 15v5h18v-5',
+    mic:'M9 5a3 3 0 1 1 6 0v7a3 3 0 1 1-6 0z M5 11v1a7 7 0 1 0 14 0v-1 M12 19v3 M8 22h8',
+    plane:'m3 10 18-7-7 18-3-8-8-3z M11 13 21 3',
+    volume:'M3 9h4l5-4v14l-5-4H3z M16 8a6 6 0 0 1 0 8 M19 5a10 10 0 0 1 0 14',
+    wave:'M2 12h3l2-6 4 14 4-17 3 12 2-3h2',stop:'M5 5h14v14H5z',
+    shield:'M12 2 3 6v6q0 6 9 10 9-4 9-10V6z M8 12l3 3 5-6',x:'M5 5l14 14M5 19 19 5',
+    check:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0 M7 12l3 3 7-7',
+    external:'M6 18 18 6 M7 6h11v11'
+  }
+  for (const el of document.querySelectorAll('i[data-icon]')) {
+    el.setAttribute('aria-hidden','true')
+    el.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round"><path d="'+paths[el.dataset.icon]+'"/></svg>'
+  }
+}
+
+// Stationary illustration only while idle. Live plots are sampled at most 12 Hz.
+function idle(c,w,h) {
+  const grad=c.createLinearGradient(0,0,w,0)
+  for(const [p,color] of [[0,'#2742ce'],[0.27,'#4989ff'],[0.51,'#57e7ff'],[0.76,'#489dff'],[1,'#5350ff']]) grad.addColorStop(p,color)
+  c.strokeStyle=grad
+  c.globalCompositeOperation='lighter'
+  for(let layer=0;layer<47;layer++) {
+    c.beginPath()
+    const f=layer/46
+    for(let i=0;i<=w;i+=1.5) {
+      const x=i/w, d=x-0.51
+      const env=0.075+0.35*Math.exp(-16*d*d)
+      const y=Math.sin(x*14.6-0.9+3.1*f)*Math.cos(x*5.1+0.6+1.9*f)
+        +0.39*Math.cos(x*20+3*f+0.8)*Math.sin(x*4.4+3*f)
+      c.lineTo(i,h*(0.5+y*env))
+    }
+    c.lineWidth=layer%9===0?1.1:0.7
+    c.globalAlpha=layer%9===0?0.51:0.21
+    c.stroke()
+  }
+  c.globalCompositeOperation='source-over';c.globalAlpha=1
+}
+class Display {
+  constructor() {
+    this.canvas=$('graph')
+    this.c=this.canvas.getContext('2d')
+    this.t=new Float32Array(2048)
+    this.freq=new Uint8Array(1024)
+    this.reset()
+    for(const opt of $('plot').options) {
+      if (opt.value==='off') continue
+      const label=document.createElement('label'), box=document.createElement('input')
+      box.type='checkbox'; box.checked=true
+      label.append(box,opt.text); $('plots').append(label)
+      box.onchange=()=>{
+        opt.disabled=!box.checked
+        if (opt.disabled && opt.selected) $('plot').value='off'
+        this.draw()
+      }
+    }
+    $('plot').onchange=()=>this.draw()
+    new ResizeObserver(()=>this.draw()).observe($('scope'))
+  }
+  reset() {
+    this.points=[]; this.history=[]; this.drawOnce=true
+    $('snr').textContent='SNR −− dB'; $('level').textContent='−− dBFS'
+  }
+  connect(monitor) {
+    this.monitor=monitor
+    clearInterval(this.timer)
+    if (monitor) this.timer=setInterval(()=>{if(!document.hidden)this.draw()},90)
+    else $('level').textContent='−− dBFS'
+    this.draw()
+  }
+  draw() {
+    const mode=$('plot').value, canvas=this.canvas, c=this.c
+    const w=canvas.clientWidth,h=canvas.clientHeight, scale=Math.min(devicePixelRatio||1,2)
+    if(!w || !h) return
+    if (canvas.width!==Math.round(w*scale)||canvas.height!==Math.round(h*scale)) {
+      canvas.width=Math.round(w*scale); canvas.height=Math.round(h*scale)
+    }
+    c.setTransform(scale,0,0,scale,0,0)
+    if (mode!=='waterfall'||!this.monitor) c.clearRect(0,0,w,h)
+    if (mode==='off') return
+    if (mode!=='waterfall') {
+      c.beginPath()
+      for (let x=w/2%30;x<w;x+=30){c.moveTo(x,0);c.lineTo(x,h)}
+      for (let y=h/2%26;y<h;y+=26){c.moveTo(0,y);c.lineTo(w,y)}
+      c.strokeStyle='#89bbff1a';c.lineWidth=0.8;c.stroke()
+    }
+    if(this.monitor) {
+      this.monitor.getFloatTimeDomainData(this.t)
+      const power=this.t.reduce((s,x)=>s+x*x,0)/this.t.length
+      $('level').textContent=(power>1e-10?Math.round(10*Math.log10(power)):'−∞')+' dBFS'
+    } else if (mode==='wave') {idle(c,w,h);return}
+    c.lineWidth=1.5; c.strokeStyle=c.fillStyle='#60ddff'
+    if (mode==='iq') {
+      for (let i=0;i<this.points.length;i+=2) c.fillRect(w/2+this.points[i]*h*0.4,h/2-this.points[i+1]*h*0.4,3,3)
+    } else if (mode==='speed'||mode==='wave') {
+      const speed=mode==='speed', source=speed?this.history:this.t
+      const max=speed?Math.max(1,...source):Math.max(.01,...this.t.map(Math.abs))
+      c.beginPath()
+      for(let i=0;i<w;i++) {
+        const v=source[Math.floor(i/w*(speed?source.length:512))]||0
+        c.lineTo(i,speed?h*(0.95-0.9*v/max):h*(0.5-0.43*v/max))
+      }
+      c.stroke()
+    } else if (this.monitor) {
+      this.monitor.getByteFrequencyData(this.freq)
+      const top=Math.min(1024,Math.floor(1024*24000/this.monitor.context.sampleRate))
+      if (mode==='spectrum') {
+        for(let i=0;i<w;i+=4)c.fillRect(i,h,2,-h*this.freq[Math.floor(i*top/w)]/255)
+      } else {
+        c.drawImage(canvas,-3,0,w,h)
+        for(let i=0;i<h;i+=2) {
+          const v=this.freq[Math.floor(i*top/h)]/255
+          c.fillStyle='hsl('+(235-v*66)+' 85% '+(10+65*v)+'%)'
+          c.fillRect(w-3,h-i-2,3,2)
+        }
+      }
+    }
+  }
+}
+
+return {$,size,duration,icons,Display}
+})()
+// preview/preview.js
+const module7=(()=>{
+const {hex}=module1
+const {$,size}=module8
+
+let urls=[], generation=0
+function local(blob) {
+  const url=URL.createObjectURL(blob)
+  urls.push(url)
+  return url
+}
+function clearPreview() {
+  generation++
+  $('preview').replaceChildren()
+  $('save').removeAttribute('href')
+  $('result').hidden=true
+  urls.forEach(url=>URL.revokeObjectURL(url))
+  urls=[]
+}
+function detect(bytes,name) {
+  const starts=(...a)=>a.every((v,i)=>bytes[i]===v)
+  const ascii=(s,i=0)=>[...s].every((v,j)=>bytes[i+j]===v.charCodeAt(0))
+  if (/\.(html?|xhtml|svg|xml|[cm]?js|ts|css|py|json|csv|txt|log|md|yml|yaml|sh|php)$/i.test(name)) return 'text/plain'
+  if (starts(137,80,78,71,13,10,26,10)) return 'image/png'
+  if (starts(255,216,255)) return 'image/jpeg'
+  if (ascii('GIF89a') || ascii('GIF87a')) return 'image/gif'
+  if (ascii('RIFF') && ascii('WEBP',8)) return 'image/webp'
+  if (ascii('RIFF') && ascii('WAVE',8)) return 'audio/wav'
+  if (ascii('ftyp',4)) {
+    if (ascii('avif',8) || ascii('avis',8)) return 'image/avif'
+    return ascii('M4A ',8)?'audio/mp4':'video/mp4'
+  }
+  if (ascii('OggS')) return 'audio/ogg'
+  if (ascii('ID3') || (bytes[0]===255 && (bytes[1]&0xe0)===0xe0)) return 'audio/mpeg'
+  if (starts(26,69,223,163)) return 'video/webm'
+  if (ascii('%PDF-')) return 'application/pdf'
+  return ''
+}
+function action(label,fn) {
+  const button=document.createElement('button')
+  button.className='sub'; button.textContent=label; button.onclick=fn
+  $('preview').append(button)
+}
+async function showPreview(meta,bytes) {
+  clearPreview()
+  const token=generation
+  const blob=new Blob([bytes],{type:'application/octet-stream'})
+  $('result').hidden=false
+  $('resultName').textContent=meta.name+' · '+size(meta.size)+' · '+meta.mime
+  $('hash').textContent='SHA-256 '+hex(meta.hash)
+  $('save').href=local(blob); $('save').download=meta.name
+  const type=detect(bytes,meta.name)
+  const zone=$('preview')
+  const fallback='この形式はプレビューできません。保存して開いてください。'
+  if (type==='text/plain'||(!type && /^text\//i.test(meta.mime))) {
+    const cap=128*1024
+    const str=await blob.slice(0,cap).text()
+    if(token!==generation)return
+    const pre=document.createElement('pre')
+    pre.textContent=str
+    action('表示範囲をコピー',async e=>{
+      const b=e.currentTarget
+      try {await navigator.clipboard.writeText(str); b.textContent='コピーしました'}
+      catch {b.textContent='本文を選択してコピーしてください'}
+    })
+    if(bytes.length>cap) zone.append('先頭 128 KiB を表示')
+    zone.append(pre)
+  } else if(type.startsWith('audio/')||type.startsWith('video/')||type.startsWith('image/')) {
+    const image=type.startsWith('image/')
+    const node=document.createElement(image?'img':type.split('/')[0])
+    if (image) {
+      node.alt=meta.name
+      let scale=1
+      const zoom=n=>{scale=Math.max(.25,Math.min(6,scale*n));node.width=Math.round(scale*Math.min(zone.clientWidth,node.naturalWidth||zone.clientWidth));node.classList.add('zoomed')}
+      action('縮小',()=>zoom(0.8));action('拡大',()=>zoom(1.25))
+    } else {node.controls=true;node.preload='metadata';node.playsInline=true}
+    node.onerror=()=>{if(token===generation)zone.textContent=fallback}
+    node.src=local(blob.slice(0,blob.size,type))
+    zone.append(node)
+  } else zone.textContent=type==='application/pdf'?'PDF は保存後に端末のビューアで開いてください。':fallback
+}
+
+return {clearPreview,detect,showPreview}
+})()
+// ui/settings.js
+const module9=(()=>{
+const {$}=module8
+const {AudioEngine}=module6
+const {profiles,band,RATE,rawRate}=module4
+const {packetBlocks}=module3
+
+function settings() {
+  const mode=$('mode').value, n=+$('symbol').value
+  const low=Math.round(+$('low').value*n/RATE)
+  const groups=Math.round(((+$('high').value)*n/RATE-low+1)/9)
+  const custom={n,low,groups,q:$('mod').value==='q',long:false,fast:!!+$('fec').value,blocks:+$('blocks').value}
+  const p=mode==='custom'?custom:profiles[mode==='auto'?'normal':mode]
+  return {mode,p,custom,duplex:$('link').value==='two',repeats:+$('repeats').value,
+    compress:$('compress').checked,reply:$('reply').value==='yes',
+    volume:+$('volume').value/100,gain:+$('gain').value,mic:$('micDevice').value,sink:$('sink').value,
+    channels:+$('channels').value,rate:+$('rate').value,
+    echo:$('echo').checked,noise:$('noise').checked,agc:$('agc').checked}
+}
+function actualSettings(port) {
+  const a=port.actual, s=port.settings
+  const flag=v=>v===undefined?'?':v?'オン':'オフ'
+  const actual=port.ctx.sampleRate+' Hz (Web Audio)'
+  if (!a) return actual+' · マイクなし'
+  return actual+' · '+port.pipeline+' · マイク '+(a.sampleRate||'不明')+' Hz / '+(a.channelCount||'?')+' ch · エコー除去 '+flag(a.echoCancellation)+' / ノイズ抑制 '+flag(a.noiseSuppression)+' / 自動ゲイン '+flag(a.autoGainControl)+' · 入力 '+s.gain+' 倍'
+}
+async function deviceList() {
+  if (!navigator.mediaDevices?.enumerateDevices) return
+  const list=await navigator.mediaDevices.enumerateDevices()
+  for(const id of ['micDevice','input','sink']) {
+    const el=$(id), val=el.value
+    el.length=1
+    const kind=id==='sink'?'audiooutput':'audioinput'
+    for(const d of list) if(d.kind===kind && d.deviceId && d.deviceId!=='default') {
+      el.add(new Option(d.label||'デバイス '+el.length,d.deviceId))
+    }
+    if([...el.options].some(o=>o.value===val)) el.value=val
+  }
+}
+function configure(change,volume,fail) {
+  const available=navigator.mediaDevices?.getSupportedConstraints?.()||{}
+  for (const [id,k] of Object.entries({echo:'echoCancellation',noise:'noiseSuppression',agc:'autoGainControl',channels:'channelCount',rate:'sampleRate'})) {
+    if(!available[k]) $(id).disabled=true
+  }
+  if (!AudioEngine?.prototype.setSinkId) {
+    $('sink').disabled=true; $('sink').options[0].text='システムで選択'
+  }
+  $('help').onclick=()=>$('guide').showModal()
+  $('settings').onclick=()=>$('options').showModal()
+  document.querySelectorAll('.close').forEach(el=>el.onclick=()=>el.closest('dialog').close())
+  $('input').onchange=()=>$('micDevice').value=$('input').value
+  $('micDevice').onchange=()=>$('input').value=$('micDevice').value
+  $('devices').onclick=async()=>{
+    let stream
+    try {
+      stream=await navigator.mediaDevices.getUserMedia({audio:true})
+      await deviceList()
+      $('actual').textContent='一覧を更新しました。転送開始後に実際の設定を表示します。'
+    } catch(e){$('options').close();fail(e)}
+    finally {stream?.getTracks().forEach(t=>t.stop())}
+  }
+  $('gain').oninput=()=>$('gainLabel').textContent=(+$('gain').value).toFixed(1)+' 倍'
+  $('volume').oninput=()=>{
+    $('volumeLabel').textContent=$('volume').value+'%'
+    volume(+$('volume').value/100)
+  }
+  function customUpdate() {
+    const {custom}=settings()
+    try {
+      const n=packetBlocks(custom)
+      $('actualCustom').textContent='実際の帯域 '+band(custom).join(' ～ ')+' Hz · '+rawRate(custom)+' bit/s · 最大 '+n*128+' B'
+      $('apply').disabled=false
+    } catch(e){$('actualCustom').textContent=e.message;$('apply').disabled=true}
+  }
+  for(const id of ['low','high','center','width','symbol','mod','fec','blocks']) {
+    $(id).onchange=()=>{
+      if (id==='low'||id==='high') {
+        $('center').value=(+$('low').value + +$('high').value)/2
+        $('width').value=+$('high').value - +$('low').value
+      } else if(id==='center'||id==='width') {
+        $('low').value=+$('center').value-+$('width').value/2
+        $('high').value=+$('center').value + +$('width').value/2
+      }
+      customUpdate();change()
+    }
+  }
+  $('mode').onchange=()=>{
+    if ($('mode').value==='custom') {$('customBox').open=true;$('options').showModal()}
+    change()
+  }
+  for(const id of ['link','repeats','compress']) $(id).onchange=change
+  $('apply').onclick=()=>{$('mode').value='custom';$('options').close();change()}
+  customUpdate()
+  deviceList().catch(()=>{})
+}
+
+return {settings,actualSettings,deviceList,configure}
+})()
+// app.js
+const module0=(()=>{
+const {prepare,parse,T,LIMIT}=module1
+const {Receiver,transmit,estimate,packetBlocks}=module3
+const {profiles,band,baud,rawRate}=module4
+const {SoundPort,audioError,delay}=module6
+const {showPreview,clearPreview}=module7
+const {$,Display,icons,size,duration}=module8
+const {settings,actualSettings,configure,deviceList}=module9
+
+icons()
+const display=new Display()
+let tx=true, file=null, job=null, stats={}
+const set=(id,value)=>{$(id).textContent=value}
+const show=(id,visible)=>{$(id).hidden=!visible}
+function hint(s){$('hint').lastElementChild.textContent=s}
+function notify(s='') {set('notice',s);show('notice',!!s)}
+function state(s,active=false){set('state',s);$('state').classList.toggle('live',active)}
+function busy(active) {
+  for (const id of ['send','receive','mode','link','drop','input','reply','audioSettings','protocolSettings','tone']) $(id).disabled=active
+  show('locked',active)
+  show('start',!active)
+  show('pause',active && tx && !job?.test)
+  show('stop',active)
+}
+function metrics() {
+  const {total=0,bytes=0,retries=0,missing=0,confirmed,pass=1,passes=1}=stats
+  const ratio=total?(bytes/total+pass-1)/passes:confirmed||stats.sentEmpty?1:0
+  $('progress').value=ratio
+  set('percent',Math.min(100,Math.floor(ratio*100))+'%')
+  set('amount',size(bytes)+' / '+size(total))
+  set('retries',tx?retries+' 回':missing+' 件')
+  const elapsed=stats.start?((stats.end||performance.now())-stats.start-(stats.paused||0))/1000:0
+  const sent=(pass-1)*total+bytes
+  const speed=elapsed>0?sent/elapsed:0
+  const eta=ratio>=1?0:speed?(passes*total-sent)/speed:stats.estimate
+  set('speed',speed?size(speed)+'/s':'—')
+  set('eta',eta===undefined?'—':duration(eta))
+  const p=stats.p
+  const rows={
+    '変調方式':p?'OFDM / '+(p.q?'DQPSK':'DBPSK'):'自動認識',
+    'データ帯域':p?band(p).join(' – ')+' Hz':'—',
+    '理論速度':p?rawRate(p)+' bit/s':'—',
+    'シンボル / 符号率':p?baud(p)+' Bd / '+(p.fast?'2/3':'1/2'):'—',
+    '同期相関':stats.sync!=null?Math.round(100*stats.sync)+'%':'—',
+    '受信品質':stats.snr!=null?(stats.snr>=16?'良好':stats.snr>=8?'普通':'低下'):'—',
+    '訂正ビット推定':(stats.corrected||0)+' bit',
+    'CRC 不一致':(stats.bad||0)+' 件',
+    '音声設定':stats.actual||'開始後に測定'
+  }
+  if (tx && stats.rounds) rows['欠損のあった送信区間']=stats.loss+' / '+stats.rounds
+  if (stats.gzip) rows['圧縮前']=size(stats.original)
+  const nodes=[]
+  for (const [label,value] of Object.entries(rows)) {
+    const k=document.createElement('dt'),v=document.createElement('dd')
+    k.textContent=label;v.textContent=value;nodes.push(k,v)
+  }
+  $('details').replaceChildren(...nodes)
+}
+function selection() {
+  if (job || !tx) return
+  const s=settings()
+  stats={total:file?.size||0,p:s.p}
+  if(file) {
+    set('pick',file.name)
+    set('dropText',size(file.size)+' · '+(file.type||'バイナリ'))
+    set('fileInfo','タップしてファイルを変更')
+    set('status','送信準備完了')
+    try {
+      stats.estimate=estimate(file.size,s.p,s.duplex,s.repeats)
+      hint('送信目安 '+duration(stats.estimate)+'（圧縮・再送前）。通信音が鳴ります。')
+    } catch(e) {hint(e.message)}
+  } else {
+    set('status','ファイル未選択')
+    hint(s.duplex?'通信音が鳴ります。音量は小さめから調整してください。':'一方向では受信の成否を確認できません。')
+  }
+  metrics()
+}
+function choose(f) {
+  if (!f || job || !tx) return
+  if (f.size>LIMIT) {notify('32 MiB を超えています。ファイルを分割してください。');return}
+  file=f; notify();selection()
+}
+function switchView(sending) {
+  if(job)return
+  tx=sending
+  notify();state('待機中');display.reset();display.draw()
+  $('send').setAttribute('aria-pressed',String(tx))
+  $('receive').setAttribute('aria-pressed',String(!tx))
+  show('drop',tx);show('listen',!tx);show('txFields',tx);show('rxFields',!tx)
+  set('heading',tx?'ファイルを送信':'ファイルを受信')
+  set('instruction',tx?'相手の端末で「受信を開始」を押してから、送信を始めてください。':'先に受信を開始し、相手の端末からファイルを送信してください。')
+  $('start').firstElementChild.dataset.icon=tx?'plane':'mic'
+  $('start').lastElementChild.textContent=tx?'送信を開始':'受信を開始'
+  icons();set('retryLabel',tx?'再送回数':'欠損ブロック')
+  show('result',!tx && $('save').hasAttribute('href'))
+  if(tx) selection()
+  else {
+    stats={}
+    set('rxName','受信準備');set('rxInfo','マイクを相手のスピーカーに向けてください。')
+    set('rxDetail','通信モードは自動で認識します');set('status','受信待機')
+    hint('マイクの使用を許可してください。双方向では応答音が鳴ります。')
+    metrics()
+  }
+}
+function finish(j,message,signal='待機中') {
+  if (j!==job)return
+  job=null
+  j.port.close()
+  clearTimeout(j.shutdown)
+  clearInterval(j.timer)
+  j.resume?.()
+  j.wake?.release().catch(()=>{})
+  if (stats.start) stats.end=performance.now()
+  show('resumeAudio',false)
+  display.connect(null);busy(false);state(signal)
+  set('status',message);metrics()
+}
+function fail(j,e) {
+  if (j!==job)return
+  finish(j,'停止しました','停止')
+  notify(audioError(e))
+}
+function scheduleStop(j) {
+  clearTimeout(j.shutdown)
+  j.shutdown=setTimeout(()=>finish(j,'検証済み','受信完了'),21000)
+}
+async function incoming(j,m) {
+  if(job!==j)return
+  const f=parse(m.bytes)
+  if(!f || (j.rx.id && f.id!==j.rx.id))return
+  const reply=await j.rx.accept(m.bytes,m)
+  if(job!==j || !j.rx.id)return
+  const {meta,verified,received,missing}=j.rx
+  if (!stats.start) {
+    stats.start=performance.now()
+    stats.total=meta.length; stats.original=meta.size; stats.gzip=meta.gzip
+    set('rxName',meta.name);set('rxInfo',size(meta.size)+' · '+meta.mime)
+    set('rxDetail',meta.duplex?'双方向転送':'一方向転送')
+    if (meta.duplex && !j.s.reply) notify('送信側は双方向です。応答を「自動で応答」にして両端末で再開してください。')
+  }
+  if(f.type===T.DATA)stats.p=m.p
+  stats.bytes=received; stats.missing=missing
+  if(!verified){set('status','受信中');state('同期中',true)}
+  if (verified && !stats.confirmed) {
+    stats.confirmed=true;stats.end=performance.now()
+    set('rxDetail','SHA-256 一致');set('status','検証済み');state('受信完了',true)
+    hint('下の「保存」からファイルを保存できます。')
+    showPreview(meta,verified).catch(()=>set('preview','保存して開いてください。'))
+    if (meta.duplex && j.s.reply) scheduleStop(j)
+    else {finish(j,'検証済み','受信完了');return}
+  }
+  metrics()
+  if(reply && j.s.reply) {
+    state('応答中',true)
+    await delay(210)
+    if(job!==j)return
+    await j.port.play(reply,profiles.robust)
+    if(job!==j)return
+    state(verified?'受信完了':'同期中',true)
+    if(verified) {scheduleStop(j);set('status','検証済み・再応答待ち')}
+  }
+}
+function receivedFrame(j,m) {
+  if (job!==j || j.test)return
+  if (!m.valid) {stats.bad=(stats.bad||0)+1;metrics();return}
+  const f=parse(m.bytes)
+  if(tx ? f.id!==j.id || ![T.ACK,T.NACK,T.COMPLETE].includes(f.type) :
+    (j.rx.id && f.id!==j.rx.id) || [T.ACK,T.NACK,T.COMPLETE].includes(f.type))return
+  stats.snr=m.snr;stats.sync=m.sync
+  stats.corrected=(stats.corrected||0)+m.corrected
+  $('snr').textContent='SNR '+m.snr.toFixed(1)+' dB'
+  display.points=m.points
+  if(!tx) j.queue=j.queue.then(()=>incoming(j,m)).catch(e=>fail(j,e))
+  else metrics()
+}
+async function open(j) {
+  await j.port.open(!j.test && (!tx || j.s.duplex))
+  if(job!==j)return
+  stats.actual=actualSettings(j.port)
+  set('actual',stats.actual)
+  deviceList().catch(()=>{})
+  display.connect(j.port.monitor)
+  j.timer=setInterval(()=>{
+    if (j.resume)return
+    const now=performance.now(),amount=(stats.bytes||0)+((stats.pass||1)-1)*(stats.total||0)
+    display.history.push(Math.max(0,amount-(j.last||0))*1000/(now-(j.at||now-1000)))
+    j.last=amount; j.at=now
+    if(display.history.length>60)display.history.shift()
+    metrics()
+  },1000)
+  if(!j.test && navigator.wakeLock) navigator.wakeLock.request('screen').then(lock=>{
+    if (job===j) j.wake=lock
+    else lock.release()
+  }).catch(()=>{})
+}
+async function begin(test=false) {
+  if(job)return
+  if(!test && tx && !file) {$('file').click();return}
+  notify()
+  const j=job={s:settings(),rx:new Receiver(),test,queue:Promise.resolve()}
+  j.port=new SoundPort(j.s,m=>receivedFrame(j,m),e=>fail(j,e),s=>{if(j===job)show('resumeAudio',s!=='running')})
+  busy(true);display.reset();set('pause','一時停止');state('初期化中')
+  set('status',test?'テスト音':'準備中')
+  try {
+    if(!test) {
+      stats=tx?{p:j.s.p,total:file.size}:{}
+      if(tx)packetBlocks(j.s.p)
+      else {clearPreview();set('rxName','受信準備');set('rxInfo','マイクを準備しています');set('rxDetail','')}
+      metrics()
+    }
+    await open(j)
+    if(job!==j)return
+    if(test) {
+      state('テスト音',true)
+      await j.port.test()
+      finish(j,'テスト終了')
+      return
+    }
+    if(!tx) {
+      if (j.rx.id) return
+      state('信号を探索中',true);set('status','信号待ち')
+      set('rxName','受信待機中');set('rxInfo','相手の端末で送信を開始してください。')
+      set('rxDetail',j.port.pipeline+' · '+j.port.ctx.sampleRate+' Hz')
+      return
+    }
+    const prepared=await prepare(file,j.s)
+    if(job!==j)return
+    j.id=prepared.id
+    const {meta}=prepared
+    Object.assign(stats,{total:meta.length,original:meta.size,gzip:meta.gzip,start:performance.now(),
+      passes:j.s.duplex?1:j.s.repeats,estimate:estimate(meta.length,j.s.p,j.s.duplex,j.s.repeats)})
+    hint(meta.gzip?'圧縮後 '+size(meta.length)+' を転送します。':'通信中は画面を開いたままにしてください。')
+    const result=await transmit(prepared,{
+      async checkpoint(){
+        j.port.check()
+        if (j.pause) {
+          state('一時停止');set('status','一時停止中')
+          const now=performance.now()
+          await new Promise(r=>j.resume=r)
+          j.resume=null
+          j.port.check()
+          stats.paused=(stats.paused||0)+performance.now()-now
+        }
+      },
+      async play(packet,p,type) {
+        state('送信中',true)
+        set('status',type===T.START?'開始通知':type===T.CONTROL?'確認要求':j.s.duplex?'送信中':stats.pass+' / '+j.s.repeats+' 回目')
+        await j.port.play(packet,p)
+      },
+      async wait(fn,ms) {
+        state('応答待ち',true);set('status','応答待ち')
+        const result=await j.port.wait(fn,ms)
+        if(result)await delay(110)
+        return result
+      },
+      progress(x){if(job===j){Object.assign(stats,x);metrics()}}
+    },j.s)
+    if(job!==j)return
+    Object.assign(stats,result)
+    if(!meta.length)stats.sentEmpty=true
+    hint(result.confirmed?'相手の端末で SHA-256 の一致を確認しました。':'一方向の送信が終了しました。受信側で結果を確認してください。')
+    finish(j,result.confirmed?'受信確認済み':'送信終了・応答なし','送信終了')
+  } catch(e){fail(j,e)}
+}
+$('send').onclick=()=>switchView(true)
+$('receive').onclick=()=>switchView(false)
+$('drop').onclick=()=>$('file').click()
+$('file').onchange=()=>{choose($('file').files[0]);$('file').value=''}
+$('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
+$('drop').ondragleave=()=>$('drop').classList.remove('over')
+$('drop').ondrop=e=>{e.preventDefault();$('drop').classList.remove('over');choose(e.dataTransfer.files[0])}
+$('start').onclick=()=>begin()
+$('pause').onclick=()=>{
+  if(!job)return
+  job.pause=!job.pause
+  set('pause',job.pause?'再開':'一時停止')
+  if(!job.pause)job.resume?.()
+  else set('status','フレーム後に停止')
+}
+$('stop').onclick=()=>{if(job)finish(job,stats.confirmed?'検証済み':'停止しました')}
+$('resumeAudio').onclick=()=>job?.port.ctx.resume().catch(e=>notify(audioError(e)))
+for(const id of ['tone','soundCheck']) $(id).onclick=()=>{$(id).closest('dialog').close();begin(true)}
+configure(selection,v=>{if(job?.port.output)job.port.output.gain.value=v},e=>notify(audioError(e)))
+window.addEventListener('pagehide',()=>{if(job)finish(job,'停止しました');clearPreview()})
+switchView(true)
+
+if (globalThis.sonoraEmbedded) {
+  set('offline','単体版');$('offline').classList.add('ready')
+} else if ('serviceWorker' in navigator && isSecureContext) {
+  navigator.serviceWorker.register('./sw.js',{scope:'./',updateViaCache:'none'}).then(async reg=>{
+    await navigator.serviceWorker.ready
+    set('offline','オフライン対応');$('offline').classList.add('ready')
+    if (reg.waiting) set('offline','全タブを閉じて更新')
+  }).catch(()=>set('offline','未キャッシュ'))
+} else set('offline','未キャッシュ')
+
+return {}
+})()
+})()</script>
+</body>
+</html>

@@ -85,3 +85,5 @@ node tests/engines.js
 - [測定結果と制約](docs/results.md) · [全数値表](docs/tables.md) · [JSON](docs/measurements.json)
 - [開発記録と公開手順](docs/development.md)
 - [使用ツールとライセンス](docs/licenses.md)
+
+リポジトリ直下の HTML・JS・CSS・アイコンは、GitHub 標準のブランチ公開にも対応するための検証済み配布版です。通常の編集は src 以下で行います。[公開元の扱い](docs/development.md#公開元の競合対策) を参照してください。
