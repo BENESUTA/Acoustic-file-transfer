@@ -57,6 +57,7 @@ write('app.webmanifest',read('src/app.webmanifest'))
 for(const n of [192,512])write('icon-'+n+'.png',icon(n))
 const inline=('globalThis.sonoraEmbedded='+JSON.stringify({codec,capture})+';\n'+app).replace(/<\/script/gi,'<\\/script')
 const single=html
+  .replace(/<a [^>]*id="standalone"[^>]*>[^<]+<\/a>/,'')
   .replace('<link rel="manifest" href="./app.webmanifest">','')
   .replace('./icon.svg','data:image/svg+xml,'+encodeURIComponent(svg))
   .replace('<link rel="stylesheet" href="./style.css">',()=>'<style>'+css+'</style>')

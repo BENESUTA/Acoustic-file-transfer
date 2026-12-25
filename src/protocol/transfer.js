@@ -72,7 +72,15 @@ export class Receiver {
 
 export class Adaptation {
   constructor(){ this.level=1; this.good=0; this.cool=0 }
-  observe({mask,snr,ber,sync}) {
+  observe({mask,snr,ber,sync},count=1) {
+    // One isolated lost packet with otherwise clean telemetry is often a
+    // transient interruption. Retry it once at the current modulation.
+    let holes=0
+    for (let bits=mask;bits;bits&=bits-1) holes++
+    if (mask && holes/count<=0.2 && !this.cool && snr>=9 && ber<0.025 && sync>=0.42) {
+      this.good=0; this.cool=2
+      return
+    }
     if (mask || ber>0.055 || snr<7 || sync<0.28) {
       this.level=Math.max(0,this.level-1); this.good=0; this.cool=2
     } else if (this.cool) this.cool--
@@ -130,7 +138,7 @@ export async function transmit(file,io,{mode='auto',custom,repeats=2}={}) {
       await send(T.CONTROL,base,new Uint8Array([count,token>>8,token]))
       const result=await io.wait(packet=>feedback(packet,file,base,token,count),2400)
       if (result) return result
-      if (!count && attempt===1) await send(T.START,0,info)
+      if (!count && attempt===1) {status.retries++; await send(T.START,0,info)}
     }
     throw Error('応答がありません。相手の受信状態と両端末の音量を確認するか、一方向を選んでください。')
   }
@@ -176,7 +184,7 @@ export async function transmit(file,io,{mode='auto',custom,repeats=2}={}) {
       mask=result.mask
       status.rounds++
       if (mask) status.loss++
-      if (mode==='auto') auto.observe(result)
+      if (mode==='auto') auto.observe(result,n)
       update()
     }
     base+=n

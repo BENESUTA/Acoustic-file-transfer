@@ -1,4 +1,4 @@
-import {prepare,parse,T,BLOCK,LIMIT} from './protocol/frame.js'
+import {prepare,parse,T,LIMIT} from './protocol/frame.js'
 import {Receiver,transmit,estimate,packetBlocks} from './protocol/transfer.js'
 import {profiles,band,baud,rawRate} from './modem/ofdm.js'
 import {SoundPort,audioError,delay} from './audio/port.js'
@@ -23,7 +23,7 @@ function busy(active) {
 }
 function metrics() {
   const {total=0,bytes=0,retries=0,missing=0,confirmed,pass=1,passes=1}=stats
-  const ratio=total?(bytes/total+pass-1)/passes:confirmed?1:0
+  const ratio=total?(bytes/total+pass-1)/passes:confirmed||stats.sentEmpty?1:0
   $('progress').value=ratio
   set('percent',Math.min(100,Math.floor(ratio*100))+'%')
   set('amount',size(bytes)+' / '+size(total))
@@ -162,6 +162,9 @@ async function incoming(j,m) {
 function receivedFrame(j,m) {
   if (job!==j || j.test)return
   if (!m.valid) {stats.bad=(stats.bad||0)+1;metrics();return}
+  const f=parse(m.bytes)
+  if(tx ? f.id!==j.id || ![T.ACK,T.NACK,T.COMPLETE].includes(f.type) :
+    (j.rx.id && f.id!==j.rx.id) || [T.ACK,T.NACK,T.COMPLETE].includes(f.type))return
   stats.snr=m.snr;stats.sync=m.sync
   stats.corrected=(stats.corrected||0)+m.corrected
   $('snr').textContent='SNR '+m.snr.toFixed(1)+' dB'
@@ -213,6 +216,7 @@ async function begin(test=false) {
       return
     }
     if(!tx) {
+      if (j.rx.id) return
       state('信号を探索中',true);set('status','信号待ち')
       set('rxName','受信待機中');set('rxInfo','相手の端末で送信を開始してください。')
       set('rxDetail',j.port.pipeline+' · '+j.port.ctx.sampleRate+' Hz')
@@ -220,6 +224,7 @@ async function begin(test=false) {
     }
     const prepared=await prepare(file,j.s)
     if(job!==j)return
+    j.id=prepared.id
     const {meta}=prepared
     Object.assign(stats,{total:meta.length,original:meta.size,gzip:meta.gzip,start:performance.now(),
       passes:j.s.duplex?1:j.s.repeats,estimate:estimate(meta.length,j.s.p,j.s.duplex,j.s.repeats)})
@@ -251,7 +256,7 @@ async function begin(test=false) {
     },j.s)
     if(job!==j)return
     Object.assign(stats,result)
-    if(!meta.length)$('progress').value=1
+    if(!meta.length)stats.sentEmpty=true
     hint(result.confirmed?'相手の端末で SHA-256 の一致を確認しました。':'一方向の送信が終了しました。受信側で結果を確認してください。')
     finish(j,result.confirmed?'受信確認済み':'送信終了・応答なし','送信終了')
   } catch(e){fail(j,e)}

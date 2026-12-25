@@ -106,3 +106,10 @@ test('one-way compressed UTF-8 file uses bounded decompression and original inte
   const x=await loopback(file,{mode:'robust',repeats:1})
   assert.deepEqual(x.receiver.verified,b)
 })
+test('a single isolated lost frame defers a downgrade until a second loss',()=>{
+  const a=new Adaptation(), q={mask:7,snr:15,ber:0.01,sync:0.8}
+  a.observe(q,18)
+  assert.equal(a.level,1)
+  a.observe(q,18)
+  assert.equal(a.level,0)
+})
