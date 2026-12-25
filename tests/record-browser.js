@@ -6,6 +6,10 @@ import {detect} from '../src/preview/preview.js'
 // Keep the browser's actual MediaRecorder and playback pipeline. Inspect only
 // the File presented for review, then replay it through both acoustic modems.
 export async function checkRecording(page,samples) {
+  console.log('Recording environment',await page.evaluate(()=>({
+    secure:isSecureContext,recorder:typeof MediaRecorder,dialog:typeof HTMLDialogElement.prototype.showModal,
+    mic:typeof navigator.mediaDevices?.getUserMedia,wav:typeof AudioContext.prototype.createScriptProcessor
+  })))
   const original=await page.textContent('#pick')
   await page.click('#drop')
   assert.ok(await page.isVisible('#sourceBrowse'))
@@ -52,6 +56,7 @@ export async function checkRecording(page,samples) {
   assert.ok(bytes.length>64)
   assert.match(type,/^audio\//)
   assert.equal(detect(bytes,name,type),type)
+  if(type==='audio/wav')assert.ok(bytes.subarray(44).some(v=>v!==0),'PCM signal')
   if(!samples)await page.screenshot({path:'test-results/record-review.png'})
   await page.locator('#recordPlayer').evaluate(async player=>{
     player.muted=true

@@ -1,3 +1,4 @@
+import {WaveCapture,wavHeader} from './wav.js'
 import {LIMIT} from '../protocol/frame.js'
 
 const types=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm']
@@ -41,35 +42,51 @@ export class Recording {
     const options={channelCount:{ideal:1}}
     if(deviceId) options.deviceId={exact:deviceId}
     try {
+      if(typeof MediaRecorder!=='function') {
+        this.wave=new WaveCapture()
+        this.wave.ready.catch(e=>this.fail(e))
+      }
       const stream=await navigator.mediaDevices.getUserMedia({audio:options})
       if(this.closed) {release(stream);return}
       this.stream=stream
-      const recorder=this.recorder=recorderFor(stream)
-      recorder.ondataavailable=event=>{
-        if(this.closed || !event.data.size)return
-        this.bytes+=event.data.size
-        if(this.bytes>LIMIT) {this.fail(Error('録音が 32 MiB を超えました。短く録り直してください。'));return}
-        this.parts.push(event.data)
-        if(this.bytes>=LIMIT-256*1024) this.stop()
-      }
-      recorder.onerror=e=>this.fail(e.error||Error('録音中にエラーが発生しました。'))
-      recorder.onstop=()=>{
-        if(this.closed)return
-        try {
-          const file=recordingFile(this.parts,recorder.mimeType)
-          this.close()
-          this.done(file)
-        }catch(e){this.fail(e)}
-      }
       for(const track of stream.getAudioTracks())track.onended=()=>this.stop()
+      if(this.wave) {
+        await this.wave.connect(stream,chunk=>this.append(chunk,chunk.byteLength))
+        if(!this.closed)this.started()
+        return
+      }
+      const recorder=this.recorder=recorderFor(stream)
+      recorder.ondataavailable=e=>this.append(e.data,e.data.size)
+      recorder.onerror=e=>this.fail(e.error||Error('録音中にエラーが発生しました。'))
+      recorder.onstop=()=>this.finalize(recorder.mimeType)
       recorder.start(1000)
       this.started()
     }catch(e){this.fail(e)}
   }
+  append(chunk,size) {
+    if(this.closed || !size)return
+    this.bytes+=size
+    if(this.bytes>LIMIT) {this.fail(Error('録音が 32 MiB を超えました。短く録り直してください。'));return}
+    this.parts.push(chunk)
+    if(this.bytes>=LIMIT-256*1024)this.stop()
+  }
+  finalize(mime) {
+    if(this.closed)return
+    let file
+    try {file=recordingFile(this.parts,mime)}
+    catch(e) {this.fail(e);return}
+    this.close()
+    this.done(file)
+  }
   stop() {
-    if(this.closed || this.stopping || !this.recorder)return
+    if(this.closed || this.stopping || !this.stream)return
     this.stopping=true
     try {
+      if(this.wave) {
+        if(this.bytes)this.parts.unshift(wavHeader(this.bytes))
+        this.finalize('audio/wav')
+        return
+      }
       if(this.recorder.state!=='inactive')this.recorder.stop()
       release(this.stream)
     }catch(e){this.fail(e)}
@@ -81,6 +98,7 @@ export class Recording {
   }
   close() {
     this.closed=true
+    this.wave?.close()
     if(this.recorder && this.recorder.state!=='inactive') {
       try {this.recorder.stop()} catch {}
     }

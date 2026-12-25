@@ -1,3 +1,4 @@
+import {canRecordWav} from '../audio/wav.js'
 import {Recording} from '../audio/recording.js'
 import {audioError} from '../audio/port.js'
 import {$,size,duration} from './display.js'
@@ -9,7 +10,7 @@ import {estimate} from '../protocol/transfer.js'
 export function fileSource(choose) {
   const sheet=$('fileSource'),player=$('recordPlayer')
   const supported=globalThis.isSecureContext && navigator.mediaDevices?.getUserMedia &&
-    typeof MediaRecorder==='function' && typeof sheet.showModal==='function'
+    (typeof MediaRecorder==='function' || canRecordWav()) && typeof sheet.showModal==='function'
   const native=()=>$('file').click()
   if(!supported)return native
   $('dropText').textContent=matchMedia('(pointer: coarse)').matches?

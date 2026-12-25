@@ -1,3 +1,4 @@
+import {pcm16,wavHeader} from '../src/audio/wav.js'
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {Recording,recordingFile,recorderFor} from '../src/audio/recording.js'
@@ -109,4 +110,17 @@ test('recording size limit aborts and discards trailing data',async t=>{
   await Promise.resolve()
   assert.match(r.error.message,/32 MiB/)
   assert.ok(r.track.ended && !r.file)
+})
+
+test('WAV fallback writes little-endian mono voice with bounded PCM and true length',async()=>{
+  const samples=pcm16([-1.5,-0.5,0,0.5,1.5])
+  const f=recordingFile([wavHeader(samples.byteLength),samples],'audio/wav')
+  const bytes=await f.arrayBuffer(), v=new DataView(bytes)
+  assert.equal(detect(new Uint8Array(bytes),f.name,f.type),'audio/wav')
+  assert.equal(v.getUint32(4,true),f.size-8)
+  assert.equal(v.getUint16(22,true),1)
+  assert.equal(v.getUint32(24,true),8000)
+  assert.equal(v.getUint16(34,true),16)
+  assert.equal(v.getUint32(40,true),10)
+  assert.deepEqual(Array.from({length:5},(_,i)=>v.getInt16(44+2*i,true)),[-32768,-16384,0,16384,32767])
 })
