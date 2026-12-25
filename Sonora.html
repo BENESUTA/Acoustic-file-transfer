@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#f4f7fc">
 <meta name="description" content="スピーカーとマイクだけでファイルを送受信。端末の中で音声とファイルを処理します。">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src blob: 'sha256-NzgAxsnDXjYLgAhFpY8aEj06184Wj2pThvydCf4ClIs='; worker-src 'self' blob:; style-src 'sha256-QilQoBezoA+BUNvDVukRPlhbwcR6Jd6oOrq1Q9TRVuQ='; img-src 'self' blob: data:; media-src blob:; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src blob: 'sha256-gXm6gXTnh1h3Tgnr0minRuVA5Tb5JqSQtWTZplX5POI='; worker-src 'self' blob:; style-src 'sha256-JVuGk/2AStidX0OpumN+anjdbTDxAbDjGVa2lSRbSRA='; img-src 'self' blob: data:; media-src blob:; connect-src 'none'; manifest-src 'self'; base-uri 'none'; form-action 'none'; object-src 'none'">
 <title>Sonora — 音波ファイル転送</title>
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2064%2064%22%3E%3Crect%20width%3D%2264%22%20height%3D%2264%22%20rx%3D%2214%22%20fill%3D%22%23215ff6%22%2F%3E%3Cpath%20d%3D%22M12%2029v6M20%2022v20M28%2015v34M36%2020v24M44%2025v14M52%2029v6%22%20stroke%3D%22white%22%20stroke-width%3D%225%22%20stroke-linecap%3D%22round%22%2F%3E%3C%2Fsvg%3E%0A">
 
@@ -149,6 +149,27 @@ dialog summary{font-size:14px;color:var(--blue);margin-bottom:10px}
 }
 @media(max-width:355px){.brand{font-size:20px}.brand svg{width:27px}.fields{grid-template-columns:1fr}.chip{padding:3px 6px}.transfer{padding:14px}.stats b{font-size:14px}.monitorFoot{font-size:10px}.tools button{min-width:26px}}
 #preview img.zoomed{max-width:none}
+
+/* File sources and the microphone review sheet */
+#fileSource{width:min(420px,94%);padding:22px 22px 12px}
+#fileSource button:not(#sourceClose){width:100%;min-height:48px;border-radius:12px}
+#sourceChoices button{justify-content:flex-start;gap:14px;border:1px solid var(--line);padding:12px 14px;text-align:left}
+#sourceChoices button+button,#recordAgain{margin-top:10px}
+#sourceChoices i{padding:10px;border-radius:12px;background:#edf3ff;color:var(--blue)}
+#sourceChoices #recordStart i{background:#ffedf1;color:#c82c4b}
+#sourceChoices button:hover{border-color:#acc7ff;background:#f8faff}
+#sourceChoices button::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin:0 4px 0 auto}
+#fileSource p{margin:14px 0 10px;line-height:1.7}
+#fileSource #recordError{padding:12px 14px;color:#a51e38;background:#fff1f3;border-radius:10px}
+#sourceCancel{color:var(--muted);margin-top:6px}
+#recordLive,#recordReview{text-align:center}
+#recordTimer{font:600 42px/1.8 var(--mono);letter-spacing:-.04em;background:var(--bg);border-radius:16px}
+#fileSource[data-step=recording] #recordTimer::before{content:"";display:inline-block;width:12px;height:12px;margin:0 13px 6px 0;background:#db2246;border-radius:50%;box-shadow:0 0 0 5px #ffe0e6}
+#recordPlayer{display:block;width:100%;max-width:100%;min-width:0}
+#recordStop{background:#c42b48;color:white}
+@media(max-width:540px){
+ #fileSource{margin:auto auto 0;width:100%;max-width:100%;border-radius:23px 23px 0 0;padding:21px 20px calc(12px + env(safe-area-inset-bottom))}
+}
 </style>
 
 </head>
@@ -241,12 +262,36 @@ dialog summary{font-size:14px;color:var(--blue);margin-bottom:10px}
   </section>
   <footer><span><i data-icon="shield"></i>ファイルと音声は端末内で処理されます。通信音は周囲でも受信でき、暗号化されません。</span><a href="https://github.com/BENESUTA/Acoustic-file-transfer" target="_blank" rel="noopener noreferrer">GitHub <i data-icon="external"></i></a></footer>
 </main>
+<dialog id="fileSource" aria-labelledby="sourceTitle">
+  <div class="row">
+    <h2 id="sourceTitle" aria-live="polite">送信するファイル</h2>
+    <button id="sourceClose" aria-label="閉じる"><i data-icon="x"></i></button>
+  </div>
+  <p id="recordError" role="alert" hidden></p>
+  <div id="sourceChoices">
+    <button id="sourceBrowse"><i data-icon="up"></i>端末から選ぶ</button>
+    <button id="recordStart"><i data-icon="mic"></i>その場で録音</button>
+    <p>録音はマイクの許可後に始まります。送信前に試聴して、録り直すこともできます。</p>
+  </div>
+  <div id="recordLive" hidden>
+    <div id="recordTimer" role="timer" aria-label="録音時間">00:00</div>
+    <p>短い録音ほど早く送れます。録音中はこの画面を開いたままにしてください。</p>
+    <button id="recordStop" class="stop"><i data-icon="stop"></i>録音を停止</button>
+  </div>
+  <div id="recordReview" hidden>
+    <audio id="recordPlayer" aria-label="録音を試聴" controls preload="metadata"></audio>
+    <p id="recordInfo"></p>
+    <button id="recordUse" class="primary"><i data-icon="check"></i>この録音を使う</button>
+    <button id="recordAgain" class="sub"><i data-icon="mic"></i>録り直す</button>
+  </div>
+  <button id="sourceCancel">キャンセル</button>
+</dialog>
 <dialog id="guide">
   <div class="row"><h2>Sonora の使い方</h2><button aria-label="閉じる" class="close"><i data-icon="x"></i></button></div>
   <ol>
     <li><b>2 台でこのページを開く</b><p>静かな場所で端末を近づけ、スピーカーとマイクを向かい合わせます。イヤホンは外し、画面を開いたままにします。</p></li>
     <li><b>相手が「受信」を選ぶ</b><p>「受信を開始」を押してマイクを許可します。自動応答では確認音が鳴ります。</p></li>
-    <li><b>ファイルを選んで送信</b><p>まず小さなテキストで試してください。双方向では送信側にもマイク許可が必要です。通信が不安定なら安定モードに変更してください。</p></li>
+    <li><b>ファイルを選んで送信</b><p>「ファイルを選択」から端末のファイルを選べます。対応ブラウザでは「その場で録音」→「録音を停止」→「この録音を使う」で音声も選べます。双方向では送信側にもマイク許可が必要です。通信が不安定なら安定モードに変更してください。</p></li>
     <li><b>受信完了後に保存</b><p>SHA-256 が一致すると保存できます。一方向では送信側から成功を確認できません。相手が「受信のみ」を選んだときは一方向を使ってください。</p></li>
   </ol>
   <p>初回は「オフライン対応」の表示を待つと、次回からネット接続なしで開けます。通信は暗号化されません。機密情報の送信は避けてください。</p>
@@ -298,7 +343,7 @@ dialog summary{font-size:14px;color:var(--blue);margin-bottom:10px}
   <button class="primary close">閉じる</button>
 </dialog>
 <noscript>音声処理には JavaScript が必要です。</noscript>
-<script>globalThis.sonoraEmbedded={"codec":"(()=>{\n'use strict'\n// modem/fft.js\nconst module2=(()=>{\n// In-place radix-2 FFT. One plan per supported transform length.\nconst plans = new Map()\nfunction plan(n) {\n  if (plans.has(n)) return plans.get(n)\n  if (n < 2 || (n & (n-1))) throw Error('FFT length')\n  const cos = new Float64Array(n/2), sin = new Float64Array(n/2), rev = new Uint16Array(n)\n  for (let i=0; i<n/2; i++) {\n    cos[i] = Math.cos(2*Math.PI*i/n)\n    sin[i] = Math.sin(2*Math.PI*i/n)\n  }\n  for (let i=1; i<n; i++) rev[i] = (rev[i>>1] >> 1) | ((i & 1) * n/2)\n  const p = {cos, sin, rev}\n  plans.set(n, p)\n  return p\n}\nfunction fft(re, im, inverse = false) {\n  const n = re.length, {cos,sin,rev} = plan(n)\n  for (let i=0; i<n; i++) {\n    const j=rev[i]\n    if (j <= i) continue\n    let x=re[i]; re[i]=re[j]; re[j]=x\n    x=im[i]; im[i]=im[j]; im[j]=x\n  }\n  for (let h=1; h<n; h*=2) {\n    const step=n/(2*h)\n    for (let i=0; i<n; i+=2*h) {\n      for (let k=0; k<h; k++) {\n        const a=i+k, b=a+h, c=cos[k*step], s=inverse ? sin[k*step] : -sin[k*step]\n        const x=c*re[b]-s*im[b], y=s*re[b]+c*im[b]\n        re[b]=re[a]-x; im[b]=im[a]-y\n        re[a]+=x; im[a]+=y\n      }\n    }\n  }\n  if (inverse) for (let i=0; i<n; i++) { re[i]/=n; im[i]/=n }\n}\n\nreturn {fft}\n})()\n// protocol/coding.js\nconst module3=(()=>{\n// CRC-32/ISO-HDLC and CRC-16/CCITT-FALSE\nconst crcTable = Uint32Array.from({length:256}, (_, x) => {\n  for (let i = 0; i < 8; i++) x = (x >>> 1) ^ (x & 1 ? 0xedb88320 : 0)\n  return x\n})\nfunction crc32(bytes) {\n  let c = -1\n  for (const b of bytes) c = (c >>> 8) ^ crcTable[(c ^ b) & 255]\n  return ~c >>> 0\n}\nfunction crc16(bytes) {\n  let c = 65535\n  for (const b of bytes) {\n    c ^= b << 8\n    for (let i = 0; i < 8; i++) c = ((c << 1) ^ (c & 32768 ? 0x1021 : 0)) & 65535\n  }\n  return c\n}\n\n// K=7, generators 171 and 133 octal, six terminating zeros.\n// Puncturing keeps both branches on even steps, only the first on odd ones.\nfunction parity(x) {\n  x ^= x >>> 4\n  x ^= x >>> 2\n  return (x ^ (x >>> 1)) & 1\n}\nconst signA = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o171))\nconst signB = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o133))\nconst codedSize = (bytes, fast) => (bytes * 8 + 6) * (fast ? 1.5 : 2)\nfunction encode(bytes, fast = false) {\n  const bits = new Uint8Array(codedSize(bytes.length, fast))\n  let state = 0, j = 0\n  for (let i = 0; i < bytes.length * 8 + 6; i++) {\n    state = ((state << 1) & 126) | ((bytes[i >> 3] >> (7 - (i & 7))) & 1)\n    bits[j++] = signA[state] < 0\n    if (!fast || !(i & 1)) bits[j++] = signB[state] < 0\n  }\n  return bits\n}\n\n// Soft decisions, positive = zero. Store only one predecessor byte per state.\nfunction viterbi(soft, size, fast = false) {\n  const steps = size * 8 + 6\n  if (soft.length !== codedSize(size, fast)) throw Error('Invalid codeword size')\n  const path = new Uint8Array(steps * 64)\n  let prev = new Float32Array(64).fill(-Infinity), next = new Float32Array(64)\n  prev[0] = 0\n  for (let t = 0, j = 0; t < steps; t++) {\n    const a = soft[j++], b = fast && t % 2 ? 0 : soft[j++]\n    for (let s = 0; s < 64; s++) {\n      const m = a * signA[s] + b * signB[s], p = s >> 1\n      const left = prev[p] + m, right = prev[p+32] - m\n      const take = right > left\n      next[s] = take ? right : left\n      path[t*64+s] = take ? p+32 : p\n    }\n    const tmp = prev\n    prev = next\n    next = tmp\n  }\n  const bytes = new Uint8Array(size)\n  let state = 0\n  for (let t = steps - 1; t >= 0; t--) {\n    if (t < size * 8) bytes[t >> 3] |= (state & 1) << (7 - (t & 7))\n    state = path[t*64+state]\n  }\n  const code = encode(bytes, fast)\n  let corrected = 0\n  for (let i = 0; i < code.length; i++) corrected += code[i] !== +(soft[i] < 0)\n  return {bytes, corrected, coded: code.length}\n}\n\n// Deterministic Fisher-Yates permutation spreads bursts across trellis steps.\nfunction shuffle(input, reverse = false) {\n  const n = input.length, order = new Uint16Array(n)\n  const out = reverse ? new Float32Array(n) : new Uint8Array(n)\n  let seed=0xaef1235\n  for (let i=0;i<n;i++) {\n    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5\n    const j=(seed>>>0)%(i+1)\n    order[i]=order[j]; order[j]=i\n  }\n  let x=0xace1\n  for (let i=0;i<n;i++) {\n    x = (x >>> 1) ^ ((x & 1) ? 0xb400 : 0)\n    if (reverse) out[order[i]] = x & 1 ? -input[i] : input[i]\n    else out[i] = input[order[i]] ^ (x & 1)\n  }\n  return out\n}\n\nreturn {crc32,crc16,codedSize,encode,viterbi,shuffle}\n})()\n// modem/ofdm.js\nconst module1=(()=>{\nconst {fft}=module2\nconst {crc16, encode, viterbi, shuffle, codedSize}=module3\n\nconst RATE = 24000\n// Each group of 9 adjacent bins contains one central pilot.\nconst profiles = {\n  robust: {n:512, low:24, groups:10, q:false, fast:false, long:true, blocks:1},\n  normal: {n:512, low:22, groups:14, q:true, fast:false, long:false, blocks:3},\n  rapid:  {n:256, low:12, groups:11, q:true, fast:false, long:false, blocks:6},\n  turbo:  {n:256, low:12, groups:11, q:true, fast:true, long:false, blocks:6}\n}\nconst control = profiles.robust\nconst cp = p => p.n / (p.long ? 2 : 4)\nconst baud = p => RATE / (p.n + cp(p))\nconst rawRate = p => baud(p) * p.groups * (p.q ? 16 : 8)\nconst band = p => [p.low, p.low + p.groups*9-1].map(i => Math.round(i*RATE/p.n))\nconst MAX_PACKET = 1040\nfunction validProfile(p) {\n  return [256,512,1024].includes(p.n) && Number.isInteger(p.groups) &&\n    p.groups >= 4 && p.groups <= 28 && Number.isInteger(p.low) && p.low >= 4 &&\n    p.low <= 255 && (p.low + 9*p.groups)*RATE/p.n <= 11000\n}\nfunction phyHeader(p, size) {\n  if (!validProfile(p) || size < 1 || size > MAX_PACKET) throw Error('Invalid modem parameters')\n  const a = new Uint8Array([0xd3, Math.log2(p.n/256) | (+p.q<<2) | (+p.fast<<3) | (+p.long<<4),\n    p.low, p.groups, size>>8, size, 0, 0])\n  const c=crc16(a.subarray(0,6))\n  a[6]=c>>8; a[7]=c\n  return a\n}\nfunction parsePhy(a) {\n  if (a[0] !== 0xd3 || a[1] > 31 || crc16(a.subarray(0,6)) !== (a[6]<<8 | a[7])) return null\n  const p={n:256<<(a[1]&3), q:!!(a[1]&4), fast:!!(a[1]&8), long:!!(a[1]&16), low:a[2], groups:a[3]}\n  const size=a[4]*256+a[5]\n  if (!validProfile(p) || size < 1 || size > MAX_PACKET || sectionLength(size,p) > RATE*6) return null\n  return {p,size}\n}\n\nconst chirp = Float32Array.from({length:768}, (_,i) =>\n  0.42 * Math.sin(2*Math.PI*(950*i + 2800*i*i/768)/RATE) * Math.min(1,i/42,(767-i)/42))\nconst chirpPower = chirp.reduce((s,x)=>s+x*x,0)\nconst LEAD=240, GUARD=192, TAIL=288\nfunction sectionLength(size,p) {\n  const symbols=Math.ceil(codedSize(size,p.fast) / (p.groups * (p.q ? 16 : 8)))\n  return (symbols+1)*(p.n+cp(p))\n}\nconst HEAD = chirp.length + GUARD + sectionLength(8,control)\nconst samplesFor = (size,p) => LEAD + HEAD + sectionLength(size,p) + TAIL\n\nfunction emitSection(out, offset, data, p) {\n  const bits=shuffle(encode(data,p.fast)), {n,low,groups,q}=p, prefix=cp(p), width=9*groups\n  const re=new Float64Array(n), im=new Float64Array(n), phase=new Float64Array(width)\n  let seed=0x5921\n  function rand() {\n    seed=(Math.imul(1664525,seed)+1013904223)>>>0\n    return seed/4294967296\n  }\n  const gain=0.225*n/Math.sqrt(2*width)\n  for (let j=0, sym=0; j<bits.length; sym++) {\n    re.fill(0); im.fill(0)\n    for (let b=0; b<width; b++) {\n      if (!sym) phase[b]=2*Math.PI*rand()\n      else if (b%9 !== 4) {\n        const a=bits[j++] ?? +(rand()>0.5)\n        if (q) {\n          const d=bits[j++] ?? +(rand()>0.5)\n          phase[b]+=Math.atan2(1-2*d,1-2*a)\n        } else phase[b]+=Math.PI*a\n      }\n      const k=low+b\n      re[k]=re[n-k]=Math.cos(phase[b])\n      im[k]=Math.sin(phase[b]); im[n-k]=-im[k]\n    }\n    fft(re,im,true)\n    for (let i=-prefix; i<n; i++) {\n      const v=gain*re[(i+n)%n]\n      out[offset++]=Math.max(-0.86,Math.min(0.86,v))*Math.min(1,(i+prefix)/12)\n    }\n  }\n  return offset\n}\n\nfunction modulate(data, p=control) {\n  const h=phyHeader(p,data.length)\n  if (sectionLength(data.length,p)>6*RATE) throw Error('Packet exceeds six seconds')\n  const out=new Float32Array(samplesFor(data.length,p))\n  out.set(chirp,LEAD)\n  const next=emitSection(out,LEAD+chirp.length+GUARD,h,control)\n  emitSection(out,next,data,p)\n  return out\n}\n\n// Differential detection. Estimate common phase and phase slope independently\n// in each symbol from two groups of known, stationary pilots.\nfunction readSection(x, offset, size, p) {\n  const {n,low,groups,q}=p, prefix=cp(p), width=9*groups\n  let re=new Float64Array(n), im=new Float64Array(n)\n  let pr=new Float64Array(n), pi=new Float64Array(n)\n  const dx=new Float64Array(width), dy=new Float64Array(width)\n  const soft=new Float32Array(codedSize(size,p.fast)), points=[]\n  let err=0, weight=0\n  for (let sym=0,j=0; j<soft.length; sym++,offset+=n+prefix) {\n    const start=offset+prefix-Math.round(prefix*0.23)\n    re.set(x.subarray(start,start+n)); im.fill(0)\n    fft(re,im)\n    if (sym) {\n      let ar=0,ai=0,br=0,bi=0,total=0\n      for (let b=0; b<width; b++) {\n        const k=low+b\n        const r=dx[b]=re[k]*pr[k]+im[k]*pi[k], t=dy[b]=im[k]*pr[k]-re[k]*pi[k]\n        total+=Math.sqrt(r*r+t*t)\n        if (b%9===4) {\n          if (b<width/2) {ar+=r; ai+=t}\n          else {br+=r; bi+=t}\n        }\n      }\n      const avg=Math.max(1e-12,total/width)\n      const left=Math.atan2(ai,ar), delta=Math.atan2(bi*ar-br*ai,br*ar+bi*ai)\n      for (let b=0; b<width && j<soft.length; b++) {\n        const angle=left+delta*(0.5+0.35*(2*b/width-1))\n        const c=Math.cos(angle), s=Math.sin(angle)\n        const r=dx[b]*c+dy[b]*s, t=dy[b]*c-dx[b]*s\n        const amp=Math.sqrt(r*r+t*t)+1e-15\n        if (b%9===4) {\n          err+=(1-r/amp)*amp\n          weight+=amp\n          continue\n        }\n        // Limit narrowband interferers without over-weighting faded carriers.\n        const w=1/Math.max(0.7*avg,amp)\n        soft[j++]=r*w\n        if (q) soft[j++]=t*w\n        if (points.length<320 && amp>0.2*avg) points.push(r/amp,t/amp)\n      }\n    }\n    let tmp=re; re=pr; pr=tmp\n    tmp=im; im=pi; pi=tmp\n  }\n  return {...viterbi(shuffle(soft,true),size,p.fast), soft, points,\n    snr:Math.min(50,10*Math.log10((weight+1e-12)/(2*Math.max(0,err)+1e-12)))}\n}\n\n// Normalized matched filter, evaluated at every sample. The first threshold\n// crossing opens a short search window to locate the strongest nearby path.\nfunction findChirp(x, from=0, until=x.length) {\n  const n=chirp.length, last=until-n\n  if (from>last) return null\n  let energy=0, score=0, best=-1, end=last\n  for (let j=0; j<n; j++) energy+=x[from+j]**2\n  for (let i=from; i<=end; i++) {\n    if (i>from) energy+=x[i+n-1]**2-x[i-1]**2\n    if (energy < 1e-8) continue\n    let sum=0\n    for (let j=0; j<n; j+=2) sum+=x[i+j]*chirp[j]+x[i+j+1]*chirp[j+1]\n    const r=sum*sum/(energy*chirpPower)\n    if (r>0.0484 && r>score) {\n      if (!score) end=Math.min(last,i+105)\n      score=r; best=i\n    }\n  }\n  return best<0 ? null : {at:best, sync:Math.sqrt(score)}\n}\n\n// Bounded sliding input with retained partial header/body across callbacks.\nclass Demodulator {\n  constructor(onFrame) {\n    this.onFrame=onFrame\n    this.buf=new Float32Array(RATE*7)\n    this.used=0; this.pos=0; this.pending=null\n    this.badHeaders=0\n  }\n  push(samples) {\n    for (let i=0;i<samples.length;i+=4096) {\n      const chunk=samples.subarray(i,i+4096)\n      this.buf.set(chunk,this.used)\n      this.used+=chunk.length\n      this.scan()\n      if (this.pos>=4096) {\n        this.buf.copyWithin(0,this.pos,this.used)\n        this.used-=this.pos; this.pos=0\n      }\n    }\n  }\n  scan() {\n    for (;;) {\n      if (!this.pending) {\n        if (this.used-this.pos<HEAD) return\n        const match=findChirp(this.buf,this.pos,this.used-HEAD+chirp.length)\n        if (!match) {this.pos=this.used-HEAD+1; return}\n        this.pos=match.at\n        const h=readSection(this.buf,this.pos+chirp.length+GUARD,8,control)\n        const meta=parsePhy(h.bytes)\n        if (!meta) { this.pos+=120; this.badHeaders++; continue }\n        this.pending={...meta, sync:match.sync, length:HEAD+sectionLength(meta.size,meta.p)}\n      }\n      const {p,size,sync,length}=this.pending\n      if (this.used-this.pos<length) return\n      const result=readSection(this.buf,this.pos+HEAD,size,p)\n      this.pos+=length-24\n      this.pending=null\n      this.onFrame({...result,p,sync})\n    }\n  }\n}\n\n// Fractional source position survives arbitrary input chunk boundaries.\nclass Resampler {\n  constructor(source, target=RATE) {\n    this.step=source/target\n    this.pos=0; this.last=0\n  }\n  feed(x) {\n    if (!x.length || this.step===1) return x\n    const out=new Float32Array(Math.ceil((x.length+1)/this.step)+1)\n    let j=0, pos=this.pos\n    for (;pos<x.length-1;pos+=this.step) {\n      const i=Math.floor(pos), a=i<0?this.last:x[i]\n      out[j++]=a+(x[i+1]-a)*(pos-i)\n    }\n    this.last=x[x.length-1]\n    this.pos=pos-x.length\n    return out.subarray(0,j)\n  }\n}\n\nreturn {RATE,profiles,control,cp,baud,rawRate,band,MAX_PACKET,validProfile,chirp,samplesFor,modulate,findChirp,Demodulator,Resampler}\n})()\n// protocol/frame.js\nconst module4=(()=>{\nconst {crc32}=module3\n\nconst T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})\nconst BLOCK=128, LIMIT=32*1024*1024\nconst viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)\nconst equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])\nconst hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')\nconst digest = async b => new Uint8Array(await crypto.subtle.digest('SHA-256',b))\n\nfunction frame(type,id,seq,body=new Uint8Array()) {\n  if (!Number.isInteger(seq) || seq<0 || seq>0xffffffff || !id || type<1 || type>7 ||\n    !(body instanceof Uint8Array) || body.length>1024) throw Error('Invalid frame')\n  const packet=new Uint8Array(16+body.length), v=viewOf(packet)\n  packet[0]=1; packet[1]=type\n  v.setUint32(2,id); v.setUint32(6,seq); v.setUint16(10,body.length)\n  packet.set(body,12)\n  v.setUint32(packet.length-4,crc32(packet.subarray(0,-4)))\n  return packet\n}\n\nfunction parse(packet) {\n  if (!(packet instanceof Uint8Array) || packet.length<16 || packet.length>1040 ||\n    packet[0]!==1 || packet[1]<1 || packet[1]>7) return null\n  const v=viewOf(packet), id=v.getUint32(2)\n  if (!id || v.getUint16(10)!==packet.length-16 ||\n    v.getUint32(packet.length-4)!==crc32(packet.subarray(0,-4))) return null\n  return {type:packet[1],id,seq:v.getUint32(6),body:packet.subarray(12,-4)}\n}\n\nfunction safeName(name) {\n  const s=name.replace(/[\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069\\\\/:*?\"<>|]/g,'_')\n    .trim().replace(/^\\.+|[. ]+$/g,'')\n  return s || 'received.bin'\n}\nfunction metadata(file,hash,size,gzip,duplex) {\n  const utf=new TextEncoder(), name=utf.encode(safeName(file.name)), mime=utf.encode(file.type||'application/octet-stream')\n  if (name.length>767 || mime.length>180) throw Error('ファイル名または形式名が長すぎます。短くしてください。')\n  const bytes=new Uint8Array(44+name.length+mime.length), v=viewOf(bytes)\n  bytes[0]=+duplex | (+gzip<<1)\n  v.setUint32(1,file.size); v.setUint32(5,size); bytes.set(hash,9)\n  v.setUint16(41,name.length); bytes[43]=mime.length\n  bytes.set(name,44); bytes.set(mime,44+name.length)\n  return bytes\n}\nfunction readMeta(b) {\n  if (b.length<45 || b[0]>3) return null\n  const v=viewOf(b), size=v.getUint32(1), length=v.getUint32(5), n=v.getUint16(41), m=b[43]\n  const gzip=!!(b[0]&2)\n  if (size>LIMIT || length>LIMIT || !n || n>767 || m>180 || 44+n+m!==b.length ||\n    (gzip ? !length || length>=size : length!==size)) return null\n  const utf=new TextDecoder('utf-8',{fatal:true})\n  try {\n    const name=safeName(utf.decode(b.subarray(44,44+n)))\n    const mime=utf.decode(b.subarray(44+n))\n    if (!/^[\\x20-\\x7e]*$/.test(mime)) return null\n    return {name,mime,size,length,gzip,duplex:!!(b[0]&1),hash:b.slice(9,41),count:Math.ceil(length/BLOCK)}\n  } catch {return null}\n}\nasync function prepare(file,{duplex=true,compress=true}={}) {\n  if (file.size>LIMIT) throw Error('1 回に送れる上限は 32 MiB です。小さく分割してください。')\n  let data=new Uint8Array(await file.arrayBuffer())\n  const hash=await digest(data)\n  const textLike=/^text\\//i.test(file.type)||/\\.(txt|json|xml|html?|js|csv|md|log|svg|css|yaml|py|ts)$/i.test(file.name)\n  let gzip=false\n  if (compress && textLike && file.size>=256 && typeof CompressionStream==='function') {\n    try {\n      const zipped=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()\n      if (zipped.byteLength+16<data.length) {data=new Uint8Array(zipped); gzip=true}\n    } catch { /* Uncompressed transfer remains interoperable. */ }\n  }\n  const id=crypto.getRandomValues(new Uint32Array(1))[0] || 1\n  const info=metadata(file,hash,data.length,gzip,duplex)\n  const meta=readMeta(info)\n  if (!meta) throw Error('ファイル情報を確認してください。')\n  return {id,info,meta,data}\n}\nasync function restore(meta,data) {\n  if (data.length!==meta.length) throw Error('受信サイズが一致しません。')\n  if (meta.gzip) {\n    if (typeof DecompressionStream!=='function') throw Error('送信側で圧縮をオフにして再送してください。')\n    const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()\n    const original=new Uint8Array(meta.size)\n    let at=0\n    for (;;) {\n      const {value,done}=await reader.read()\n      if (done) break\n      if (at+value.length>original.length) {await reader.cancel(); throw Error('展開サイズが上限を超えました。')}\n      original.set(value,at); at+=value.length\n    }\n    if (at!==meta.size) throw Error('展開後のサイズが一致しません。')\n    data=original\n  }\n  if (!equal(await digest(data),meta.hash)) throw Error('SHA-256 が一致しません。受信をやり直してください。')\n  return data\n}\n\nreturn {T,BLOCK,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}\n})()\n// workers/codec.js\nconst module0=(()=>{\nconst {Demodulator,Resampler,modulate}=module1\nconst {parse}=module4\nlet modem,converter\nself.onmessage=({data})=>{\n  try {\n    if (data.rate) {\n      converter=new Resampler(data.rate)\n      modem=new Demodulator(({bytes,corrected,coded,snr,sync,points,p})=>{\n        const valid=!!parse(bytes)\n        self.postMessage({bytes,corrected,coded,snr,sync,points,p,valid},[bytes.buffer])\n      })\n    } else if (data.samples) {\n      modem.push(converter.feed(data.samples))\n    } else if (data.packet) {\n      const pcm=modulate(data.packet,data.p)\n      self.postMessage({pcm},[pcm.buffer])\n    }\n  } catch (e) { self.postMessage({error:e.message}) }\n}\n\nreturn {}\n})()\n})()","capture":"// Capture only. No microphone samples are copied into the output channel.\nclass Capture extends AudioWorkletProcessor {\n  constructor() {\n    super()\n    this.i=0\n    this.data=new Float32Array(1024)\n  }\n  process(inputs) {\n    const input=inputs[0]\n    if (!input?.length) return true\n    const left=input[0],right=input[1]||left\n    for (let k=0;k<left.length;k++) {\n      this.data[this.i++]=(left[k]+right[k])*0.5\n      if (this.i===this.data.length) {\n        this.port.postMessage(this.data,[this.data.buffer])\n        this.i=0\n        this.data=new Float32Array(1024)\n      }\n    }\n    return true\n  }\n}\nregisterProcessor('sonora-capture',Capture)\n"};
+<script>globalThis.sonoraEmbedded={"codec":"(()=>{\n'use strict'\n// modem/fft.js\nconst module2=(()=>{\n// In-place radix-2 FFT. One plan per supported transform length.\nconst plans = new Map()\nfunction plan(n) {\n  if (plans.has(n)) return plans.get(n)\n  if (n < 2 || (n & (n-1))) throw Error('FFT length')\n  const cos = new Float64Array(n/2), sin = new Float64Array(n/2), rev = new Uint16Array(n)\n  for (let i=0; i<n/2; i++) {\n    cos[i] = Math.cos(2*Math.PI*i/n)\n    sin[i] = Math.sin(2*Math.PI*i/n)\n  }\n  for (let i=1; i<n; i++) rev[i] = (rev[i>>1] >> 1) | ((i & 1) * n/2)\n  const p = {cos, sin, rev}\n  plans.set(n, p)\n  return p\n}\nfunction fft(re, im, inverse = false) {\n  const n = re.length, {cos,sin,rev} = plan(n)\n  for (let i=0; i<n; i++) {\n    const j=rev[i]\n    if (j <= i) continue\n    let x=re[i]; re[i]=re[j]; re[j]=x\n    x=im[i]; im[i]=im[j]; im[j]=x\n  }\n  for (let h=1; h<n; h*=2) {\n    const step=n/(2*h)\n    for (let i=0; i<n; i+=2*h) {\n      for (let k=0; k<h; k++) {\n        const a=i+k, b=a+h, c=cos[k*step], s=inverse ? sin[k*step] : -sin[k*step]\n        const x=c*re[b]-s*im[b], y=s*re[b]+c*im[b]\n        re[b]=re[a]-x; im[b]=im[a]-y\n        re[a]+=x; im[a]+=y\n      }\n    }\n  }\n  if (inverse) for (let i=0; i<n; i++) { re[i]/=n; im[i]/=n }\n}\n\nreturn {fft}\n})()\n// protocol/coding.js\nconst module3=(()=>{\n// CRC-32/ISO-HDLC and CRC-16/CCITT-FALSE\nconst crcTable = Uint32Array.from({length:256}, (_, x) => {\n  for (let i = 0; i < 8; i++) x = (x >>> 1) ^ (x & 1 ? 0xedb88320 : 0)\n  return x\n})\nfunction crc32(bytes) {\n  let c = -1\n  for (const b of bytes) c = (c >>> 8) ^ crcTable[(c ^ b) & 255]\n  return ~c >>> 0\n}\nfunction crc16(bytes) {\n  let c = 65535\n  for (const b of bytes) {\n    c ^= b << 8\n    for (let i = 0; i < 8; i++) c = ((c << 1) ^ (c & 32768 ? 0x1021 : 0)) & 65535\n  }\n  return c\n}\n\n// K=7, generators 171 and 133 octal, six terminating zeros.\n// Puncturing keeps both branches on even steps, only the first on odd ones.\nfunction parity(x) {\n  x ^= x >>> 4\n  x ^= x >>> 2\n  return (x ^ (x >>> 1)) & 1\n}\nconst signA = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o171))\nconst signB = Int8Array.from({length:128}, (_, i) => 1 - 2 * parity(i & 0o133))\nconst codedSize = (bytes, fast) => (bytes * 8 + 6) * (fast ? 1.5 : 2)\nfunction encode(bytes, fast = false) {\n  const bits = new Uint8Array(codedSize(bytes.length, fast))\n  let state = 0, j = 0\n  for (let i = 0; i < bytes.length * 8 + 6; i++) {\n    state = ((state << 1) & 126) | ((bytes[i >> 3] >> (7 - (i & 7))) & 1)\n    bits[j++] = signA[state] < 0\n    if (!fast || !(i & 1)) bits[j++] = signB[state] < 0\n  }\n  return bits\n}\n\n// Soft decisions, positive = zero. Store only one predecessor byte per state.\nfunction viterbi(soft, size, fast = false) {\n  const steps = size * 8 + 6\n  if (soft.length !== codedSize(size, fast)) throw Error('Invalid codeword size')\n  const path = new Uint8Array(steps * 64)\n  let prev = new Float32Array(64).fill(-Infinity), next = new Float32Array(64)\n  prev[0] = 0\n  for (let t = 0, j = 0; t < steps; t++) {\n    const a = soft[j++], b = fast && t % 2 ? 0 : soft[j++]\n    for (let s = 0; s < 64; s++) {\n      const m = a * signA[s] + b * signB[s], p = s >> 1\n      const left = prev[p] + m, right = prev[p+32] - m\n      const take = right > left\n      next[s] = take ? right : left\n      path[t*64+s] = take ? p+32 : p\n    }\n    const tmp = prev\n    prev = next\n    next = tmp\n  }\n  const bytes = new Uint8Array(size)\n  let state = 0\n  for (let t = steps - 1; t >= 0; t--) {\n    if (t < size * 8) bytes[t >> 3] |= (state & 1) << (7 - (t & 7))\n    state = path[t*64+state]\n  }\n  const code = encode(bytes, fast)\n  let corrected = 0\n  for (let i = 0; i < code.length; i++) corrected += code[i] !== +(soft[i] < 0)\n  return {bytes, corrected, coded: code.length}\n}\n\n// Deterministic Fisher-Yates permutation spreads bursts across trellis steps.\nfunction shuffle(input, reverse = false) {\n  const n = input.length, order = new Uint16Array(n)\n  const out = reverse ? new Float32Array(n) : new Uint8Array(n)\n  let seed=0xaef1235\n  for (let i=0;i<n;i++) {\n    seed ^= seed << 13; seed ^= seed >>> 17; seed ^= seed << 5\n    const j=(seed>>>0)%(i+1)\n    order[i]=order[j]; order[j]=i\n  }\n  let x=0xace1\n  for (let i=0;i<n;i++) {\n    x = (x >>> 1) ^ ((x & 1) ? 0xb400 : 0)\n    if (reverse) out[order[i]] = x & 1 ? -input[i] : input[i]\n    else out[i] = input[order[i]] ^ (x & 1)\n  }\n  return out\n}\n\nreturn {crc32,crc16,codedSize,encode,viterbi,shuffle}\n})()\n// modem/ofdm.js\nconst module1=(()=>{\nconst {fft}=module2\nconst {crc16, encode, viterbi, shuffle, codedSize}=module3\n\nconst RATE = 24000\n// Each group of 9 adjacent bins contains one central pilot.\nconst profiles = {\n  robust: {n:512, low:24, groups:10, q:false, fast:false, long:true, blocks:1},\n  normal: {n:512, low:22, groups:14, q:true, fast:false, long:false, blocks:3},\n  rapid:  {n:256, low:12, groups:11, q:true, fast:false, long:false, blocks:6},\n  turbo:  {n:256, low:12, groups:11, q:true, fast:true, long:false, blocks:6}\n}\nconst control = profiles.robust\nconst cp = p => p.n / (p.long ? 2 : 4)\nconst baud = p => RATE / (p.n + cp(p))\nconst rawRate = p => baud(p) * p.groups * (p.q ? 16 : 8)\nconst band = p => [p.low, p.low + p.groups*9-1].map(i => Math.round(i*RATE/p.n))\nconst MAX_PACKET = 1040\nfunction validProfile(p) {\n  return [256,512,1024].includes(p.n) && Number.isInteger(p.groups) &&\n    p.groups >= 4 && p.groups <= 28 && Number.isInteger(p.low) && p.low >= 4 &&\n    p.low <= 255 && (p.low + 9*p.groups)*RATE/p.n <= 11000\n}\nfunction phyHeader(p, size) {\n  if (!validProfile(p) || size < 1 || size > MAX_PACKET) throw Error('Invalid modem parameters')\n  const a = new Uint8Array([0xd3, Math.log2(p.n/256) | (+p.q<<2) | (+p.fast<<3) | (+p.long<<4),\n    p.low, p.groups, size>>8, size, 0, 0])\n  const c=crc16(a.subarray(0,6))\n  a[6]=c>>8; a[7]=c\n  return a\n}\nfunction parsePhy(a) {\n  if (a[0] !== 0xd3 || a[1] > 31 || crc16(a.subarray(0,6)) !== (a[6]<<8 | a[7])) return null\n  const p={n:256<<(a[1]&3), q:!!(a[1]&4), fast:!!(a[1]&8), long:!!(a[1]&16), low:a[2], groups:a[3]}\n  const size=a[4]*256+a[5]\n  if (!validProfile(p) || size < 1 || size > MAX_PACKET || sectionLength(size,p) > RATE*6) return null\n  return {p,size}\n}\n\nconst chirp = Float32Array.from({length:768}, (_,i) =>\n  0.42 * Math.sin(2*Math.PI*(950*i + 2800*i*i/768)/RATE) * Math.min(1,i/42,(767-i)/42))\nconst chirpPower = chirp.reduce((s,x)=>s+x*x,0)\nconst LEAD=240, GUARD=192, TAIL=288\nfunction sectionLength(size,p) {\n  const symbols=Math.ceil(codedSize(size,p.fast) / (p.groups * (p.q ? 16 : 8)))\n  return (symbols+1)*(p.n+cp(p))\n}\nconst HEAD = chirp.length + GUARD + sectionLength(8,control)\nconst samplesFor = (size,p) => LEAD + HEAD + sectionLength(size,p) + TAIL\n\nfunction emitSection(out, offset, data, p) {\n  const bits=shuffle(encode(data,p.fast)), {n,low,groups,q}=p, prefix=cp(p), width=9*groups\n  const re=new Float64Array(n), im=new Float64Array(n), phase=new Float64Array(width)\n  let seed=0x5921\n  function rand() {\n    seed=(Math.imul(1664525,seed)+1013904223)>>>0\n    return seed/4294967296\n  }\n  const gain=0.225*n/Math.sqrt(2*width)\n  for (let j=0, sym=0; j<bits.length; sym++) {\n    re.fill(0); im.fill(0)\n    for (let b=0; b<width; b++) {\n      if (!sym) phase[b]=2*Math.PI*rand()\n      else if (b%9 !== 4) {\n        const a=bits[j++] ?? +(rand()>0.5)\n        if (q) {\n          const d=bits[j++] ?? +(rand()>0.5)\n          phase[b]+=Math.atan2(1-2*d,1-2*a)\n        } else phase[b]+=Math.PI*a\n      }\n      const k=low+b\n      re[k]=re[n-k]=Math.cos(phase[b])\n      im[k]=Math.sin(phase[b]); im[n-k]=-im[k]\n    }\n    fft(re,im,true)\n    for (let i=-prefix; i<n; i++) {\n      const v=gain*re[(i+n)%n]\n      out[offset++]=Math.max(-0.86,Math.min(0.86,v))*Math.min(1,(i+prefix)/12)\n    }\n  }\n  return offset\n}\n\nfunction modulate(data, p=control) {\n  const h=phyHeader(p,data.length)\n  if (sectionLength(data.length,p)>6*RATE) throw Error('Packet exceeds six seconds')\n  const out=new Float32Array(samplesFor(data.length,p))\n  out.set(chirp,LEAD)\n  const next=emitSection(out,LEAD+chirp.length+GUARD,h,control)\n  emitSection(out,next,data,p)\n  return out\n}\n\n// Differential detection. Estimate common phase and phase slope independently\n// in each symbol from two groups of known, stationary pilots.\nfunction readSection(x, offset, size, p) {\n  const {n,low,groups,q}=p, prefix=cp(p), width=9*groups\n  let re=new Float64Array(n), im=new Float64Array(n)\n  let pr=new Float64Array(n), pi=new Float64Array(n)\n  const dx=new Float64Array(width), dy=new Float64Array(width)\n  const soft=new Float32Array(codedSize(size,p.fast)), points=[]\n  let err=0, weight=0\n  for (let sym=0,j=0; j<soft.length; sym++,offset+=n+prefix) {\n    const start=offset+prefix-Math.round(prefix*0.23)\n    re.set(x.subarray(start,start+n)); im.fill(0)\n    fft(re,im)\n    if (sym) {\n      let ar=0,ai=0,br=0,bi=0,total=0\n      for (let b=0; b<width; b++) {\n        const k=low+b\n        const r=dx[b]=re[k]*pr[k]+im[k]*pi[k], t=dy[b]=im[k]*pr[k]-re[k]*pi[k]\n        total+=Math.sqrt(r*r+t*t)\n        if (b%9===4) {\n          if (b<width/2) {ar+=r; ai+=t}\n          else {br+=r; bi+=t}\n        }\n      }\n      const avg=Math.max(1e-12,total/width)\n      const left=Math.atan2(ai,ar), delta=Math.atan2(bi*ar-br*ai,br*ar+bi*ai)\n      for (let b=0; b<width && j<soft.length; b++) {\n        const angle=left+delta*(0.5+0.35*(2*b/width-1))\n        const c=Math.cos(angle), s=Math.sin(angle)\n        const r=dx[b]*c+dy[b]*s, t=dy[b]*c-dx[b]*s\n        const amp=Math.sqrt(r*r+t*t)+1e-15\n        if (b%9===4) {\n          err+=(1-r/amp)*amp\n          weight+=amp\n          continue\n        }\n        // Limit narrowband interferers without over-weighting faded carriers.\n        const w=1/Math.max(0.7*avg,amp)\n        soft[j++]=r*w\n        if (q) soft[j++]=t*w\n        if (points.length<320 && amp>0.2*avg) points.push(r/amp,t/amp)\n      }\n    }\n    let tmp=re; re=pr; pr=tmp\n    tmp=im; im=pi; pi=tmp\n  }\n  return {...viterbi(shuffle(soft,true),size,p.fast), soft, points,\n    snr:Math.min(50,10*Math.log10((weight+1e-12)/(2*Math.max(0,err)+1e-12)))}\n}\n\n// Normalized matched filter, evaluated at every sample. The first threshold\n// crossing opens a short search window to locate the strongest nearby path.\nfunction findChirp(x, from=0, until=x.length) {\n  const n=chirp.length, last=until-n\n  if (from>last) return null\n  let energy=0, score=0, best=-1, end=last\n  for (let j=0; j<n; j++) energy+=x[from+j]**2\n  for (let i=from; i<=end; i++) {\n    if (i>from) energy+=x[i+n-1]**2-x[i-1]**2\n    if (energy < 1e-8) continue\n    let sum=0\n    for (let j=0; j<n; j+=2) sum+=x[i+j]*chirp[j]+x[i+j+1]*chirp[j+1]\n    const r=sum*sum/(energy*chirpPower)\n    if (r>0.0484 && r>score) {\n      if (!score) end=Math.min(last,i+105)\n      score=r; best=i\n    }\n  }\n  return best<0 ? null : {at:best, sync:Math.sqrt(score)}\n}\n\n// Bounded sliding input with retained partial header/body across callbacks.\nclass Demodulator {\n  constructor(onFrame) {\n    this.onFrame=onFrame\n    this.buf=new Float32Array(RATE*7)\n    this.used=0; this.pos=0; this.pending=null\n    this.badHeaders=0\n  }\n  push(samples) {\n    for (let i=0;i<samples.length;i+=4096) {\n      const chunk=samples.subarray(i,i+4096)\n      this.buf.set(chunk,this.used)\n      this.used+=chunk.length\n      this.scan()\n      if (this.pos>=4096) {\n        this.buf.copyWithin(0,this.pos,this.used)\n        this.used-=this.pos; this.pos=0\n      }\n    }\n  }\n  scan() {\n    for (;;) {\n      if (!this.pending) {\n        if (this.used-this.pos<HEAD) return\n        const match=findChirp(this.buf,this.pos,this.used-HEAD+chirp.length)\n        if (!match) {this.pos=this.used-HEAD+1; return}\n        this.pos=match.at\n        const h=readSection(this.buf,this.pos+chirp.length+GUARD,8,control)\n        const meta=parsePhy(h.bytes)\n        if (!meta) { this.pos+=120; this.badHeaders++; continue }\n        this.pending={...meta, sync:match.sync, length:HEAD+sectionLength(meta.size,meta.p)}\n      }\n      const {p,size,sync,length}=this.pending\n      if (this.used-this.pos<length) return\n      const result=readSection(this.buf,this.pos+HEAD,size,p)\n      this.pos+=length-24\n      this.pending=null\n      this.onFrame({...result,p,sync})\n    }\n  }\n}\n\n// Fractional source position survives arbitrary input chunk boundaries.\nclass Resampler {\n  constructor(source, target=RATE) {\n    this.step=source/target\n    this.pos=0; this.last=0\n  }\n  feed(x) {\n    if (!x.length || this.step===1) return x\n    const out=new Float32Array(Math.ceil((x.length+1)/this.step)+1)\n    let j=0, pos=this.pos\n    for (;pos<x.length-1;pos+=this.step) {\n      const i=Math.floor(pos), a=i<0?this.last:x[i]\n      out[j++]=a+(x[i+1]-a)*(pos-i)\n    }\n    this.last=x[x.length-1]\n    this.pos=pos-x.length\n    return out.subarray(0,j)\n  }\n}\n\nreturn {RATE,profiles,control,cp,baud,rawRate,band,MAX_PACKET,validProfile,chirp,samplesFor,modulate,findChirp,Demodulator,Resampler}\n})()\n// protocol/frame.js\nconst module4=(()=>{\nconst {crc32}=module3\n\nconst T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})\nconst BLOCK=128\nconst LIMIT=32*1024*1024\nconst viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)\nconst equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])\nconst hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')\nconst digest = async b => new Uint8Array(await crypto.subtle.digest('SHA-256',b))\n\nfunction frame(type,id,seq,body=new Uint8Array()) {\n  if (!Number.isInteger(seq) || seq<0 || seq>0xffffffff || !id || type<1 || type>7 ||\n    !(body instanceof Uint8Array) || body.length>1024) throw Error('Invalid frame')\n  const packet=new Uint8Array(16+body.length), v=viewOf(packet)\n  packet[0]=1; packet[1]=type\n  v.setUint32(2,id); v.setUint32(6,seq); v.setUint16(10,body.length)\n  packet.set(body,12)\n  v.setUint32(packet.length-4,crc32(packet.subarray(0,-4)))\n  return packet\n}\n\nfunction parse(packet) {\n  if (!(packet instanceof Uint8Array) || packet.length<16 || packet.length>1040 ||\n    packet[0]!==1 || packet[1]<1 || packet[1]>7) return null\n  const v=viewOf(packet), id=v.getUint32(2)\n  if (!id || v.getUint16(10)!==packet.length-16 ||\n    v.getUint32(packet.length-4)!==crc32(packet.subarray(0,-4))) return null\n  return {type:packet[1],id,seq:v.getUint32(6),body:packet.subarray(12,-4)}\n}\n\nfunction safeName(name) {\n  const s=name.replace(/[\\u0000-\\u001f\\u007f-\\u009f\\u202a-\\u202e\\u2066-\\u2069\\\\/:*?\"<>|]/g,'_')\n    .trim().replace(/^\\.+|[. ]+$/g,'')\n  return s || 'received.bin'\n}\nfunction metadata(file,hash,size,gzip,duplex) {\n  const utf=new TextEncoder(), name=utf.encode(safeName(file.name)), mime=utf.encode(file.type||'application/octet-stream')\n  if (name.length>767 || mime.length>180) throw Error('ファイル名または形式名が長すぎます。短くしてください。')\n  const bytes=new Uint8Array(44+name.length+mime.length), v=viewOf(bytes)\n  bytes[0]=+duplex | (+gzip<<1)\n  v.setUint32(1,file.size); v.setUint32(5,size); bytes.set(hash,9)\n  v.setUint16(41,name.length); bytes[43]=mime.length\n  bytes.set(name,44); bytes.set(mime,44+name.length)\n  return bytes\n}\nfunction readMeta(b) {\n  if (b.length<45 || b[0]>3) return null\n  const v=viewOf(b), size=v.getUint32(1), length=v.getUint32(5), n=v.getUint16(41), m=b[43]\n  const gzip=!!(b[0]&2)\n  if (size>LIMIT || length>LIMIT || !n || n>767 || m>180 || 44+n+m!==b.length ||\n    (gzip ? !length || length>=size : length!==size)) return null\n  const utf=new TextDecoder('utf-8',{fatal:true})\n  try {\n    const name=safeName(utf.decode(b.subarray(44,44+n)))\n    const mime=utf.decode(b.subarray(44+n))\n    if (!/^[\\x20-\\x7e]*$/.test(mime)) return null\n    return {name,mime,size,length,gzip,duplex:!!(b[0]&1),hash:b.slice(9,41),count:Math.ceil(length/BLOCK)}\n  } catch {return null}\n}\nasync function prepare(file,{duplex=true,compress=true}={}) {\n  if (file.size>LIMIT) throw Error('1 回に送れる上限は 32 MiB です。小さく分割してください。')\n  let data=new Uint8Array(await file.arrayBuffer())\n  const hash=await digest(data)\n  const textLike=/^text\\//i.test(file.type)||/\\.(txt|json|xml|html?|js|csv|md|log|svg|css|yaml|py|ts)$/i.test(file.name)\n  let gzip=false\n  if (compress && textLike && file.size>=256 && typeof CompressionStream==='function') {\n    try {\n      const zipped=await new Response(file.stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()\n      if (zipped.byteLength+16<data.length) {data=new Uint8Array(zipped); gzip=true}\n    } catch { /* Uncompressed transfer remains interoperable. */ }\n  }\n  const id=crypto.getRandomValues(new Uint32Array(1))[0] || 1\n  const info=metadata(file,hash,data.length,gzip,duplex)\n  const meta=readMeta(info)\n  if (!meta) throw Error('ファイル情報を確認してください。')\n  return {id,info,meta,data}\n}\nasync function restore(meta,data) {\n  if (data.length!==meta.length) throw Error('受信サイズが一致しません。')\n  if (meta.gzip) {\n    if (typeof DecompressionStream!=='function') throw Error('送信側で圧縮をオフにして再送してください。')\n    const reader=new Blob([data]).stream().pipeThrough(new DecompressionStream('gzip')).getReader()\n    const original=new Uint8Array(meta.size)\n    let at=0\n    for (;;) {\n      const {value,done}=await reader.read()\n      if (done) break\n      if (at+value.length>original.length) {await reader.cancel(); throw Error('展開サイズが上限を超えました。')}\n      original.set(value,at); at+=value.length\n    }\n    if (at!==meta.size) throw Error('展開後のサイズが一致しません。')\n    data=original\n  }\n  if (!equal(await digest(data),meta.hash)) throw Error('SHA-256 が一致しません。受信をやり直してください。')\n  return data\n}\n\nreturn {T,BLOCK,LIMIT,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}\n})()\n// workers/codec.js\nconst module0=(()=>{\nconst {Demodulator,Resampler,modulate}=module1\nconst {parse}=module4\nlet modem,converter\nself.onmessage=({data})=>{\n  try {\n    if (data.rate) {\n      converter=new Resampler(data.rate)\n      modem=new Demodulator(({bytes,corrected,coded,snr,sync,points,p})=>{\n        const valid=!!parse(bytes)\n        self.postMessage({bytes,corrected,coded,snr,sync,points,p,valid},[bytes.buffer])\n      })\n    } else if (data.samples) {\n      modem.push(converter.feed(data.samples))\n    } else if (data.packet) {\n      const pcm=modulate(data.packet,data.p)\n      self.postMessage({pcm},[pcm.buffer])\n    }\n  } catch (e) { self.postMessage({error:e.message}) }\n}\n\nreturn {}\n})()\n})()","capture":"// Capture only. No microphone samples are copied into the output channel.\nclass Capture extends AudioWorkletProcessor {\n  constructor() {\n    super()\n    this.i=0\n    this.data=new Float32Array(1024)\n  }\n  process(inputs) {\n    const input=inputs[0]\n    if (!input?.length) return true\n    const left=input[0],right=input[1]||left\n    for (let k=0;k<left.length;k++) {\n      this.data[this.i++]=(left[k]+right[k])*0.5\n      if (this.i===this.data.length) {\n        this.port.postMessage(this.data,[this.data.buffer])\n        this.i=0\n        this.data=new Float32Array(1024)\n      }\n    }\n    return true\n  }\n}\nregisterProcessor('sonora-capture',Capture)\n"};
 (()=>{
 'use strict'
 // protocol/coding.js
@@ -401,7 +446,8 @@ const module1=(()=>{
 const {crc32}=module2
 
 const T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})
-const BLOCK=128, LIMIT=32*1024*1024
+const BLOCK=128
+const LIMIT=32*1024*1024
 const viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)
 const equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])
 const hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
@@ -494,7 +540,7 @@ async function restore(meta,data) {
   return data
 }
 
-return {T,BLOCK,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}
+return {T,BLOCK,LIMIT,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}
 })()
 // modem/fft.js
 const module5=(()=>{
@@ -1298,7 +1344,7 @@ function clearPreview() {
   urls.forEach(url=>URL.revokeObjectURL(url))
   urls=[]
 }
-function detect(bytes,name) {
+function detect(bytes,name,mime='') {
   const starts=(...a)=>a.every((v,i)=>bytes[i]===v)
   const ascii=(s,i=0)=>[...s].every((v,j)=>bytes[i+j]===v.charCodeAt(0))
   if (/\.(html?|xhtml|svg|xml|[cm]?js|ts|css|py|json|csv|txt|log|md|yml|yaml|sh|php)$/i.test(name)) return 'text/plain'
@@ -1309,11 +1355,11 @@ function detect(bytes,name) {
   if (ascii('RIFF') && ascii('WAVE',8)) return 'audio/wav'
   if (ascii('ftyp',4)) {
     if (ascii('avif',8) || ascii('avis',8)) return 'image/avif'
-    return ascii('M4A ',8)?'audio/mp4':'video/mp4'
+    return ascii('M4A ',8) || /\.m4a$/i.test(name)?'audio/mp4':'video/mp4'
   }
   if (ascii('OggS')) return 'audio/ogg'
   if (ascii('ID3') || (bytes[0]===255 && (bytes[1]&0xe0)===0xe0)) return 'audio/mpeg'
-  if (starts(26,69,223,163)) return 'video/webm'
+  if (starts(26,69,223,163)) return /^audio\/webm(?:;|$)/i.test(mime)?'audio/webm':'video/webm'
   if (ascii('%PDF-')) return 'application/pdf'
   return ''
 }
@@ -1330,7 +1376,7 @@ async function showPreview(meta,bytes) {
   $('resultName').textContent=meta.name+' · '+size(meta.size)+' · '+meta.mime
   $('hash').textContent='SHA-256 '+hex(meta.hash)
   $('save').href=local(blob); $('save').download=meta.name
-  const type=detect(bytes,meta.name)
+  const type=detect(bytes,meta.name,meta.mime)
   const zone=$('preview')
   const fallback='この形式はプレビューできません。保存して開いてください。'
   if (type==='text/plain'||(!type && /^text\//i.test(meta.mime))) {
@@ -1363,8 +1409,191 @@ async function showPreview(meta,bytes) {
 
 return {clearPreview,detect,showPreview}
 })()
+// audio/wav.js
+const module10=(()=>{
+const {Resampler}=module4
+const {AudioEngine}=module6
+
+// Voice-only fallback for browsers with Web Audio but no MediaRecorder.
+// Keep 16-bit PCM for player compatibility, at 8 kHz to limit transfer time.
+const rate=8000
+function pcm16(samples) {
+  const data=new DataView(new ArrayBuffer(samples.length*2))
+  for(let i=0;i<samples.length;i++) {
+    data.setInt16(2*i,Math.max(-32768,Math.min(32767,Math.round(samples[i]*32768))),true)
+  }
+  return data.buffer
+}
+function wavHeader(length) {
+  const buf=new ArrayBuffer(44), data=new DataView(buf)
+  const label=(offset,s)=>new Uint8Array(buf,offset,4).set(new TextEncoder().encode(s))
+  label(0,'RIFF')
+  data.setUint32(4,length+36,true)
+  label(8,'WAVE')
+  label(12,'fmt ')
+  data.setUint32(16,16,true)
+  data.setUint16(20,1,true)
+  data.setUint16(22,1,true)
+  data.setUint32(24,rate,true)
+  data.setUint32(28,rate*2,true)
+  data.setUint16(32,2,true)
+  data.setUint16(34,16,true)
+  label(36,'data')
+  data.setUint32(40,length,true)
+  return buf
+}
+function canRecordWav() {
+  return !!AudioEngine?.prototype.createScriptProcessor
+}
+
+class WaveCapture {
+  constructor() {
+    // Start the audio context on the button tap, before the permission prompt.
+    this.ctx=new AudioEngine()
+    this.ready=this.ctx.resume()
+  }
+  async connect(stream,append) {
+    await this.ready
+    if(this.closed)return
+    const ctx=this.ctx, resampler=new Resampler(ctx.sampleRate,rate)
+    const input=ctx.createMediaStreamSource(stream)
+    const filter=ctx.createBiquadFilter()
+    filter.type='lowpass'
+    filter.frequency.value=3200
+    filter.Q.value=0.707
+    const tap=this.tap=ctx.createScriptProcessor(1024,1,1)
+    tap.onaudioprocess=e=>{
+      if(!this.closed)append(pcm16(resampler.feed(e.inputBuffer.getChannelData(0))))
+    }
+    const mute=ctx.createGain()
+    mute.gain.value=0
+    input.connect(filter).connect(tap).connect(mute).connect(ctx.destination)
+  }
+  close() {
+    if(this.closed)return
+    this.closed=true
+    if(this.tap) {this.tap.onaudioprocess=null;this.tap.disconnect()}
+    this.ctx.close().catch(()=>{})
+  }
+}
+
+return {pcm16,wavHeader,canRecordWav,WaveCapture}
+})()
+// audio/recording.js
+const module11=(()=>{
+const {WaveCapture,wavHeader}=module10
+const {LIMIT}=module1
+
+const types=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm']
+const extensions={'audio/mp4':'m4a','audio/x-m4a':'m4a','audio/webm':'webm','audio/ogg':'ogg','audio/wav':'wav','audio/aac':'aac','audio/mpeg':'mp3'}
+
+function recorderFor(stream,Recorder=globalThis.MediaRecorder) {
+  // WebKit commonly supports AAC in MP4. Use the browser's own encoder when
+  // it does not report a supported container or rejects a bitrate hint.
+  for(const mimeType of types) {
+    if(!Recorder.isTypeSupported?.(mimeType)) continue
+    try {return new Recorder(stream,{mimeType,audioBitsPerSecond:24000})}
+    catch(e) {if(e.name!=='NotSupportedError' && e.name!=='TypeError') throw e}
+  }
+  return new Recorder(stream)
+}
+
+function recordingFile(parts,mime,date=new Date()) {
+  const type=(parts.find(p=>p.type)?.type || mime || '').toLowerCase().split(';')[0].trim()
+  const ext=extensions[type]
+  if(!ext) throw Error('録音形式を判定できません。端末に保存済みの音声を選んでください。')
+  const pad=n=>String(n).padStart(2,'0')
+  const stamp=date.getFullYear()+pad(date.getMonth()+1)+pad(date.getDate())+'-'+pad(date.getHours())+pad(date.getMinutes())+pad(date.getSeconds())
+  const file=new File(parts,'録音-'+stamp+'.'+ext,{type})
+  if(!file.size) throw Error('音声を記録できませんでした。もう一度録音してください。')
+  if(file.size>LIMIT) throw Error('録音が 32 MiB を超えました。短く録り直してください。')
+  return file
+}
+
+function release(stream) {
+  stream?.getTracks().forEach(t=>t.stop())
+}
+
+// One capture per instance. Cancel may arrive while the OS permission prompt
+// is still open, or between stop() and the asynchronous final data event.
+class Recording {
+  constructor({started,done,failed}) {
+    this.started=started; this.done=done; this.failed=failed
+    this.parts=[]; this.bytes=0
+  }
+  async start(deviceId) {
+    const options={channelCount:{ideal:1}}
+    if(deviceId) options.deviceId={exact:deviceId}
+    try {
+      if(typeof MediaRecorder!=='function') {
+        this.wave=new WaveCapture()
+        this.wave.ready.catch(e=>this.fail(e))
+      }
+      const stream=await navigator.mediaDevices.getUserMedia({audio:options})
+      if(this.closed) {release(stream);return}
+      this.stream=stream
+      for(const track of stream.getAudioTracks())track.onended=()=>this.stop()
+      if(this.wave) {
+        await this.wave.connect(stream,chunk=>this.append(chunk,chunk.byteLength))
+        if(!this.closed)this.started()
+        return
+      }
+      const recorder=this.recorder=recorderFor(stream)
+      recorder.ondataavailable=e=>this.append(e.data,e.data.size)
+      recorder.onerror=e=>this.fail(e.error||Error('録音中にエラーが発生しました。'))
+      recorder.onstop=()=>this.finalize(recorder.mimeType)
+      recorder.start(1000)
+      this.started()
+    }catch(e){this.fail(e)}
+  }
+  append(chunk,size) {
+    if(this.closed || !size)return
+    this.bytes+=size
+    if(this.bytes>LIMIT) {this.fail(Error('録音が 32 MiB を超えました。短く録り直してください。'));return}
+    this.parts.push(chunk)
+    if(this.bytes>=LIMIT-256*1024)this.stop()
+  }
+  finalize(mime) {
+    if(this.closed)return
+    let file
+    try {file=recordingFile(this.parts,mime)}
+    catch(e) {this.fail(e);return}
+    this.close()
+    this.done(file)
+  }
+  stop() {
+    if(this.closed || this.stopping || !this.stream)return
+    this.stopping=true
+    try {
+      if(this.wave) {
+        if(this.bytes)this.parts.unshift(wavHeader(this.bytes))
+        this.finalize('audio/wav')
+        return
+      }
+      if(this.recorder.state!=='inactive')this.recorder.stop()
+      release(this.stream)
+    }catch(e){this.fail(e)}
+  }
+  fail(error) {
+    if(this.closed)return
+    this.close()
+    this.failed(error)
+  }
+  close() {
+    this.closed=true
+    this.wave?.close()
+    if(this.recorder && this.recorder.state!=='inactive') {
+      try {this.recorder.stop()} catch {}
+    }
+    release(this.stream)
+    this.parts.length=0
+  }
+}
+
+return {recorderFor,recordingFile,Recording}
+})()
 // ui/settings.js
-const module9=(()=>{
+const module12=(()=>{
 const {$}=module8
 const {AudioEngine}=module6
 const {profiles,band,RATE,rawRate}=module4
@@ -1461,6 +1690,118 @@ function configure(change,volume,fail) {
 
 return {settings,actualSettings,deviceList,configure}
 })()
+// ui/file-source.js
+const module9=(()=>{
+const {canRecordWav}=module10
+const {Recording}=module11
+const {audioError}=module6
+const {$,size,duration}=module8
+const {settings}=module12
+const {estimate}=module3
+
+// A web page cannot add individual commands to the system's iOS picker.
+// Keep native selection on its own user gesture, including on Safari.
+function fileSource(choose) {
+  const sheet=$('fileSource'),player=$('recordPlayer')
+  const supported=globalThis.isSecureContext && navigator.mediaDevices?.getUserMedia &&
+    (typeof MediaRecorder==='function' || canRecordWav()) && typeof sheet.showModal==='function'
+  const native=()=>$('file').click()
+  if(!supported)return native
+  $('dropText').textContent=matchMedia('(pointer: coarse)').matches?
+    '端末のファイル・その場で録音':'その場で録音・ドラッグ＆ドロップにも対応'
+  let capture=null,timer,url,clip
+  function clear() {
+    clearInterval(timer)
+    capture?.close()
+    capture=null
+    if(url) {
+      player.pause()
+      player.removeAttribute('src')
+      player.load()
+      URL.revokeObjectURL(url)
+    }
+    url=null;clip=null
+  }
+  function view(step,message='') {
+    sheet.dataset.step=step
+    $('sourceTitle').textContent=({choose:'送信するファイル',waiting:'マイクを準備中',recording:'録音中',saving:'録音を処理中',review:'録音を確認'})[step]
+    $('sourceChoices').hidden=step!=='choose'
+    $('recordLive').hidden=!['recording','waiting','saving'].includes(step)
+    $('recordStop').hidden=step!=='recording'
+    $('recordReview').hidden=step!=='review'
+    $('recordError').textContent=message
+    $('recordError').hidden=!message
+  }
+  function review(file) {
+    clearInterval(timer)
+    clip=file
+    url=URL.createObjectURL(file)
+    player.src=url
+    const s=settings()
+    let info=size(file.size)+' · '+file.name.split('.').pop().toUpperCase()
+    try {info+=' · 送信目安 '+duration(estimate(file.size,s.p,s.duplex,s.repeats))}catch {}
+    $('recordInfo').textContent=info
+    view('review')
+  }
+  function record() {
+    clear()
+    view('waiting')
+    $('recordTimer').textContent='00:00'
+    const session=capture=new Recording({
+      started() {
+        view('recording')
+        const start=performance.now()
+        timer=setInterval(()=>{
+          $('recordTimer').textContent=duration(Math.floor((performance.now()-start)/1000))
+        },250)
+      },
+      done:review,
+      failed(error) {
+        clear()
+        const reason=error.name==='NotAllowedError'?
+          '録音にはマイクの許可が必要です。Safari のWebサイト設定か端末のマイク設定を確認してください。':audioError(error)
+        view('choose',reason)
+      }
+    })
+    session.start(settings().mic)
+  }
+  function finish() {
+    if(!capture || sheet.dataset.step!=='recording')return
+    clearInterval(timer)
+    view('saving')
+    capture.stop()
+  }
+  function dismiss() {
+    clear()
+    sheet.close()
+  }
+  $('sourceBrowse').onclick=()=>{dismiss();native()}
+  $('recordStart').onclick=record
+  $('recordAgain').onclick=record
+  $('recordStop').onclick=finish
+  $('recordUse').onclick=()=>{
+    const file=clip
+    dismiss()
+    if(file)choose(file)
+  }
+  $('sourceCancel').onclick=$('sourceClose').onclick=dismiss
+  sheet.oncancel=e=>{e.preventDefault();dismiss()}
+  sheet.onclose=()=>{if(!sheet.open)clear()}
+  window.addEventListener('pagehide',()=>{if(sheet.open)dismiss()})
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden || !sheet.open)return
+    if(sheet.dataset.step==='waiting')dismiss()
+    else finish()
+  })
+  return ()=>{
+    if(sheet.open)return
+    view('choose')
+    sheet.showModal()
+  }
+}
+
+return {fileSource}
+})()
 // app.js
 const module0=(()=>{
 const {prepare,parse,T,LIMIT}=module1
@@ -1469,7 +1810,8 @@ const {profiles,band,baud,rawRate}=module4
 const {SoundPort,audioError,delay}=module6
 const {showPreview,clearPreview}=module7
 const {$,Display,icons,size,duration}=module8
-const {settings,actualSettings,configure,deviceList}=module9
+const {fileSource}=module9
+const {settings,actualSettings,configure,deviceList}=module12
 
 icons()
 const display=new Display()
@@ -1659,7 +2001,7 @@ async function open(j) {
 }
 async function begin(test=false) {
   if(job)return
-  if(!test && tx && !file) {$('file').click();return}
+  if(!test && tx && !file) {openSource();return}
   notify()
   const j=job={s:settings(),rx:new Receiver(),test,queue:Promise.resolve()}
   j.port=new SoundPort(j.s,m=>receivedFrame(j,m),e=>fail(j,e),s=>{if(j===job)show('resumeAudio',s!=='running')})
@@ -1728,7 +2070,8 @@ async function begin(test=false) {
 }
 $('send').onclick=()=>switchView(true)
 $('receive').onclick=()=>switchView(false)
-$('drop').onclick=()=>$('file').click()
+const openSource=fileSource(choose)
+$('drop').onclick=openSource
 $('file').onchange=()=>{choose($('file').files[0]);$('file').value=''}
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
 $('drop').ondragleave=()=>$('drop').classList.remove('over')

@@ -101,12 +101,36 @@
   </section>
   <footer><span><i data-icon="shield"></i>ファイルと音声は端末内で処理されます。通信音は周囲でも受信でき、暗号化されません。</span><a href="https://github.com/BENESUTA/Acoustic-file-transfer" target="_blank" rel="noopener noreferrer">GitHub <i data-icon="external"></i></a></footer>
 </main>
+<dialog id="fileSource" aria-labelledby="sourceTitle">
+  <div class="row">
+    <h2 id="sourceTitle" aria-live="polite">送信するファイル</h2>
+    <button id="sourceClose" aria-label="閉じる"><i data-icon="x"></i></button>
+  </div>
+  <p id="recordError" role="alert" hidden></p>
+  <div id="sourceChoices">
+    <button id="sourceBrowse"><i data-icon="up"></i>端末から選ぶ</button>
+    <button id="recordStart"><i data-icon="mic"></i>その場で録音</button>
+    <p>録音はマイクの許可後に始まります。送信前に試聴して、録り直すこともできます。</p>
+  </div>
+  <div id="recordLive" hidden>
+    <div id="recordTimer" role="timer" aria-label="録音時間">00:00</div>
+    <p>短い録音ほど早く送れます。録音中はこの画面を開いたままにしてください。</p>
+    <button id="recordStop" class="stop"><i data-icon="stop"></i>録音を停止</button>
+  </div>
+  <div id="recordReview" hidden>
+    <audio id="recordPlayer" aria-label="録音を試聴" controls preload="metadata"></audio>
+    <p id="recordInfo"></p>
+    <button id="recordUse" class="primary"><i data-icon="check"></i>この録音を使う</button>
+    <button id="recordAgain" class="sub"><i data-icon="mic"></i>録り直す</button>
+  </div>
+  <button id="sourceCancel">キャンセル</button>
+</dialog>
 <dialog id="guide">
   <div class="row"><h2>Sonora の使い方</h2><button aria-label="閉じる" class="close"><i data-icon="x"></i></button></div>
   <ol>
     <li><b>2 台でこのページを開く</b><p>静かな場所で端末を近づけ、スピーカーとマイクを向かい合わせます。イヤホンは外し、画面を開いたままにします。</p></li>
     <li><b>相手が「受信」を選ぶ</b><p>「受信を開始」を押してマイクを許可します。自動応答では確認音が鳴ります。</p></li>
-    <li><b>ファイルを選んで送信</b><p>まず小さなテキストで試してください。双方向では送信側にもマイク許可が必要です。通信が不安定なら安定モードに変更してください。</p></li>
+    <li><b>ファイルを選んで送信</b><p>「ファイルを選択」から端末のファイルを選べます。対応ブラウザでは「その場で録音」→「録音を停止」→「この録音を使う」で音声も選べます。双方向では送信側にもマイク許可が必要です。通信が不安定なら安定モードに変更してください。</p></li>
     <li><b>受信完了後に保存</b><p>SHA-256 が一致すると保存できます。一方向では送信側から成功を確認できません。相手が「受信のみ」を選んだときは一方向を使ってください。</p></li>
   </ol>
   <p>初回は「オフライン対応」の表示を待つと、次回からネット接続なしで開けます。通信は暗号化されません。機密情報の送信は避けてください。</p>

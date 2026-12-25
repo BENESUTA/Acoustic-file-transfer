@@ -1,5 +1,5 @@
 const prefix='sonora:'+self.registration.scope+':'
-const cacheName=prefix+'6dd82e2121e518f5'
+const cacheName=prefix+'0f0fcc055af0c0e3'
 const assets=["index.html","style.css","app.js","codec.js","capture.js","icon.svg","app.webmanifest","icon-192.png","icon-512.png","Sonora.html"]
 self.addEventListener('install',e=>e.waitUntil((async()=>{
   const cache=await caches.open(cacheName)

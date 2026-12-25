@@ -100,7 +100,8 @@ const module1=(()=>{
 const {crc32}=module2
 
 const T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})
-const BLOCK=128, LIMIT=32*1024*1024
+const BLOCK=128
+const LIMIT=32*1024*1024
 const viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)
 const equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])
 const hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
@@ -193,7 +194,7 @@ async function restore(meta,data) {
   return data
 }
 
-return {T,BLOCK,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}
+return {T,BLOCK,LIMIT,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}
 })()
 // modem/fft.js
 const module5=(()=>{
@@ -997,7 +998,7 @@ function clearPreview() {
   urls.forEach(url=>URL.revokeObjectURL(url))
   urls=[]
 }
-function detect(bytes,name) {
+function detect(bytes,name,mime='') {
   const starts=(...a)=>a.every((v,i)=>bytes[i]===v)
   const ascii=(s,i=0)=>[...s].every((v,j)=>bytes[i+j]===v.charCodeAt(0))
   if (/\.(html?|xhtml|svg|xml|[cm]?js|ts|css|py|json|csv|txt|log|md|yml|yaml|sh|php)$/i.test(name)) return 'text/plain'
@@ -1008,11 +1009,11 @@ function detect(bytes,name) {
   if (ascii('RIFF') && ascii('WAVE',8)) return 'audio/wav'
   if (ascii('ftyp',4)) {
     if (ascii('avif',8) || ascii('avis',8)) return 'image/avif'
-    return ascii('M4A ',8)?'audio/mp4':'video/mp4'
+    return ascii('M4A ',8) || /\.m4a$/i.test(name)?'audio/mp4':'video/mp4'
   }
   if (ascii('OggS')) return 'audio/ogg'
   if (ascii('ID3') || (bytes[0]===255 && (bytes[1]&0xe0)===0xe0)) return 'audio/mpeg'
-  if (starts(26,69,223,163)) return 'video/webm'
+  if (starts(26,69,223,163)) return /^audio\/webm(?:;|$)/i.test(mime)?'audio/webm':'video/webm'
   if (ascii('%PDF-')) return 'application/pdf'
   return ''
 }
@@ -1029,7 +1030,7 @@ async function showPreview(meta,bytes) {
   $('resultName').textContent=meta.name+' · '+size(meta.size)+' · '+meta.mime
   $('hash').textContent='SHA-256 '+hex(meta.hash)
   $('save').href=local(blob); $('save').download=meta.name
-  const type=detect(bytes,meta.name)
+  const type=detect(bytes,meta.name,meta.mime)
   const zone=$('preview')
   const fallback='この形式はプレビューできません。保存して開いてください。'
   if (type==='text/plain'||(!type && /^text\//i.test(meta.mime))) {
@@ -1062,8 +1063,191 @@ async function showPreview(meta,bytes) {
 
 return {clearPreview,detect,showPreview}
 })()
+// audio/wav.js
+const module10=(()=>{
+const {Resampler}=module4
+const {AudioEngine}=module6
+
+// Voice-only fallback for browsers with Web Audio but no MediaRecorder.
+// Keep 16-bit PCM for player compatibility, at 8 kHz to limit transfer time.
+const rate=8000
+function pcm16(samples) {
+  const data=new DataView(new ArrayBuffer(samples.length*2))
+  for(let i=0;i<samples.length;i++) {
+    data.setInt16(2*i,Math.max(-32768,Math.min(32767,Math.round(samples[i]*32768))),true)
+  }
+  return data.buffer
+}
+function wavHeader(length) {
+  const buf=new ArrayBuffer(44), data=new DataView(buf)
+  const label=(offset,s)=>new Uint8Array(buf,offset,4).set(new TextEncoder().encode(s))
+  label(0,'RIFF')
+  data.setUint32(4,length+36,true)
+  label(8,'WAVE')
+  label(12,'fmt ')
+  data.setUint32(16,16,true)
+  data.setUint16(20,1,true)
+  data.setUint16(22,1,true)
+  data.setUint32(24,rate,true)
+  data.setUint32(28,rate*2,true)
+  data.setUint16(32,2,true)
+  data.setUint16(34,16,true)
+  label(36,'data')
+  data.setUint32(40,length,true)
+  return buf
+}
+function canRecordWav() {
+  return !!AudioEngine?.prototype.createScriptProcessor
+}
+
+class WaveCapture {
+  constructor() {
+    // Start the audio context on the button tap, before the permission prompt.
+    this.ctx=new AudioEngine()
+    this.ready=this.ctx.resume()
+  }
+  async connect(stream,append) {
+    await this.ready
+    if(this.closed)return
+    const ctx=this.ctx, resampler=new Resampler(ctx.sampleRate,rate)
+    const input=ctx.createMediaStreamSource(stream)
+    const filter=ctx.createBiquadFilter()
+    filter.type='lowpass'
+    filter.frequency.value=3200
+    filter.Q.value=0.707
+    const tap=this.tap=ctx.createScriptProcessor(1024,1,1)
+    tap.onaudioprocess=e=>{
+      if(!this.closed)append(pcm16(resampler.feed(e.inputBuffer.getChannelData(0))))
+    }
+    const mute=ctx.createGain()
+    mute.gain.value=0
+    input.connect(filter).connect(tap).connect(mute).connect(ctx.destination)
+  }
+  close() {
+    if(this.closed)return
+    this.closed=true
+    if(this.tap) {this.tap.onaudioprocess=null;this.tap.disconnect()}
+    this.ctx.close().catch(()=>{})
+  }
+}
+
+return {pcm16,wavHeader,canRecordWav,WaveCapture}
+})()
+// audio/recording.js
+const module11=(()=>{
+const {WaveCapture,wavHeader}=module10
+const {LIMIT}=module1
+
+const types=['audio/mp4','audio/webm;codecs=opus','audio/ogg;codecs=opus','audio/webm']
+const extensions={'audio/mp4':'m4a','audio/x-m4a':'m4a','audio/webm':'webm','audio/ogg':'ogg','audio/wav':'wav','audio/aac':'aac','audio/mpeg':'mp3'}
+
+function recorderFor(stream,Recorder=globalThis.MediaRecorder) {
+  // WebKit commonly supports AAC in MP4. Use the browser's own encoder when
+  // it does not report a supported container or rejects a bitrate hint.
+  for(const mimeType of types) {
+    if(!Recorder.isTypeSupported?.(mimeType)) continue
+    try {return new Recorder(stream,{mimeType,audioBitsPerSecond:24000})}
+    catch(e) {if(e.name!=='NotSupportedError' && e.name!=='TypeError') throw e}
+  }
+  return new Recorder(stream)
+}
+
+function recordingFile(parts,mime,date=new Date()) {
+  const type=(parts.find(p=>p.type)?.type || mime || '').toLowerCase().split(';')[0].trim()
+  const ext=extensions[type]
+  if(!ext) throw Error('録音形式を判定できません。端末に保存済みの音声を選んでください。')
+  const pad=n=>String(n).padStart(2,'0')
+  const stamp=date.getFullYear()+pad(date.getMonth()+1)+pad(date.getDate())+'-'+pad(date.getHours())+pad(date.getMinutes())+pad(date.getSeconds())
+  const file=new File(parts,'録音-'+stamp+'.'+ext,{type})
+  if(!file.size) throw Error('音声を記録できませんでした。もう一度録音してください。')
+  if(file.size>LIMIT) throw Error('録音が 32 MiB を超えました。短く録り直してください。')
+  return file
+}
+
+function release(stream) {
+  stream?.getTracks().forEach(t=>t.stop())
+}
+
+// One capture per instance. Cancel may arrive while the OS permission prompt
+// is still open, or between stop() and the asynchronous final data event.
+class Recording {
+  constructor({started,done,failed}) {
+    this.started=started; this.done=done; this.failed=failed
+    this.parts=[]; this.bytes=0
+  }
+  async start(deviceId) {
+    const options={channelCount:{ideal:1}}
+    if(deviceId) options.deviceId={exact:deviceId}
+    try {
+      if(typeof MediaRecorder!=='function') {
+        this.wave=new WaveCapture()
+        this.wave.ready.catch(e=>this.fail(e))
+      }
+      const stream=await navigator.mediaDevices.getUserMedia({audio:options})
+      if(this.closed) {release(stream);return}
+      this.stream=stream
+      for(const track of stream.getAudioTracks())track.onended=()=>this.stop()
+      if(this.wave) {
+        await this.wave.connect(stream,chunk=>this.append(chunk,chunk.byteLength))
+        if(!this.closed)this.started()
+        return
+      }
+      const recorder=this.recorder=recorderFor(stream)
+      recorder.ondataavailable=e=>this.append(e.data,e.data.size)
+      recorder.onerror=e=>this.fail(e.error||Error('録音中にエラーが発生しました。'))
+      recorder.onstop=()=>this.finalize(recorder.mimeType)
+      recorder.start(1000)
+      this.started()
+    }catch(e){this.fail(e)}
+  }
+  append(chunk,size) {
+    if(this.closed || !size)return
+    this.bytes+=size
+    if(this.bytes>LIMIT) {this.fail(Error('録音が 32 MiB を超えました。短く録り直してください。'));return}
+    this.parts.push(chunk)
+    if(this.bytes>=LIMIT-256*1024)this.stop()
+  }
+  finalize(mime) {
+    if(this.closed)return
+    let file
+    try {file=recordingFile(this.parts,mime)}
+    catch(e) {this.fail(e);return}
+    this.close()
+    this.done(file)
+  }
+  stop() {
+    if(this.closed || this.stopping || !this.stream)return
+    this.stopping=true
+    try {
+      if(this.wave) {
+        if(this.bytes)this.parts.unshift(wavHeader(this.bytes))
+        this.finalize('audio/wav')
+        return
+      }
+      if(this.recorder.state!=='inactive')this.recorder.stop()
+      release(this.stream)
+    }catch(e){this.fail(e)}
+  }
+  fail(error) {
+    if(this.closed)return
+    this.close()
+    this.failed(error)
+  }
+  close() {
+    this.closed=true
+    this.wave?.close()
+    if(this.recorder && this.recorder.state!=='inactive') {
+      try {this.recorder.stop()} catch {}
+    }
+    release(this.stream)
+    this.parts.length=0
+  }
+}
+
+return {recorderFor,recordingFile,Recording}
+})()
 // ui/settings.js
-const module9=(()=>{
+const module12=(()=>{
 const {$}=module8
 const {AudioEngine}=module6
 const {profiles,band,RATE,rawRate}=module4
@@ -1160,6 +1344,118 @@ function configure(change,volume,fail) {
 
 return {settings,actualSettings,deviceList,configure}
 })()
+// ui/file-source.js
+const module9=(()=>{
+const {canRecordWav}=module10
+const {Recording}=module11
+const {audioError}=module6
+const {$,size,duration}=module8
+const {settings}=module12
+const {estimate}=module3
+
+// A web page cannot add individual commands to the system's iOS picker.
+// Keep native selection on its own user gesture, including on Safari.
+function fileSource(choose) {
+  const sheet=$('fileSource'),player=$('recordPlayer')
+  const supported=globalThis.isSecureContext && navigator.mediaDevices?.getUserMedia &&
+    (typeof MediaRecorder==='function' || canRecordWav()) && typeof sheet.showModal==='function'
+  const native=()=>$('file').click()
+  if(!supported)return native
+  $('dropText').textContent=matchMedia('(pointer: coarse)').matches?
+    '端末のファイル・その場で録音':'その場で録音・ドラッグ＆ドロップにも対応'
+  let capture=null,timer,url,clip
+  function clear() {
+    clearInterval(timer)
+    capture?.close()
+    capture=null
+    if(url) {
+      player.pause()
+      player.removeAttribute('src')
+      player.load()
+      URL.revokeObjectURL(url)
+    }
+    url=null;clip=null
+  }
+  function view(step,message='') {
+    sheet.dataset.step=step
+    $('sourceTitle').textContent=({choose:'送信するファイル',waiting:'マイクを準備中',recording:'録音中',saving:'録音を処理中',review:'録音を確認'})[step]
+    $('sourceChoices').hidden=step!=='choose'
+    $('recordLive').hidden=!['recording','waiting','saving'].includes(step)
+    $('recordStop').hidden=step!=='recording'
+    $('recordReview').hidden=step!=='review'
+    $('recordError').textContent=message
+    $('recordError').hidden=!message
+  }
+  function review(file) {
+    clearInterval(timer)
+    clip=file
+    url=URL.createObjectURL(file)
+    player.src=url
+    const s=settings()
+    let info=size(file.size)+' · '+file.name.split('.').pop().toUpperCase()
+    try {info+=' · 送信目安 '+duration(estimate(file.size,s.p,s.duplex,s.repeats))}catch {}
+    $('recordInfo').textContent=info
+    view('review')
+  }
+  function record() {
+    clear()
+    view('waiting')
+    $('recordTimer').textContent='00:00'
+    const session=capture=new Recording({
+      started() {
+        view('recording')
+        const start=performance.now()
+        timer=setInterval(()=>{
+          $('recordTimer').textContent=duration(Math.floor((performance.now()-start)/1000))
+        },250)
+      },
+      done:review,
+      failed(error) {
+        clear()
+        const reason=error.name==='NotAllowedError'?
+          '録音にはマイクの許可が必要です。Safari のWebサイト設定か端末のマイク設定を確認してください。':audioError(error)
+        view('choose',reason)
+      }
+    })
+    session.start(settings().mic)
+  }
+  function finish() {
+    if(!capture || sheet.dataset.step!=='recording')return
+    clearInterval(timer)
+    view('saving')
+    capture.stop()
+  }
+  function dismiss() {
+    clear()
+    sheet.close()
+  }
+  $('sourceBrowse').onclick=()=>{dismiss();native()}
+  $('recordStart').onclick=record
+  $('recordAgain').onclick=record
+  $('recordStop').onclick=finish
+  $('recordUse').onclick=()=>{
+    const file=clip
+    dismiss()
+    if(file)choose(file)
+  }
+  $('sourceCancel').onclick=$('sourceClose').onclick=dismiss
+  sheet.oncancel=e=>{e.preventDefault();dismiss()}
+  sheet.onclose=()=>{if(!sheet.open)clear()}
+  window.addEventListener('pagehide',()=>{if(sheet.open)dismiss()})
+  document.addEventListener('visibilitychange',()=>{
+    if(!document.hidden || !sheet.open)return
+    if(sheet.dataset.step==='waiting')dismiss()
+    else finish()
+  })
+  return ()=>{
+    if(sheet.open)return
+    view('choose')
+    sheet.showModal()
+  }
+}
+
+return {fileSource}
+})()
 // app.js
 const module0=(()=>{
 const {prepare,parse,T,LIMIT}=module1
@@ -1168,7 +1464,8 @@ const {profiles,band,baud,rawRate}=module4
 const {SoundPort,audioError,delay}=module6
 const {showPreview,clearPreview}=module7
 const {$,Display,icons,size,duration}=module8
-const {settings,actualSettings,configure,deviceList}=module9
+const {fileSource}=module9
+const {settings,actualSettings,configure,deviceList}=module12
 
 icons()
 const display=new Display()
@@ -1358,7 +1655,7 @@ async function open(j) {
 }
 async function begin(test=false) {
   if(job)return
-  if(!test && tx && !file) {$('file').click();return}
+  if(!test && tx && !file) {openSource();return}
   notify()
   const j=job={s:settings(),rx:new Receiver(),test,queue:Promise.resolve()}
   j.port=new SoundPort(j.s,m=>receivedFrame(j,m),e=>fail(j,e),s=>{if(j===job)show('resumeAudio',s!=='running')})
@@ -1427,7 +1724,8 @@ async function begin(test=false) {
 }
 $('send').onclick=()=>switchView(true)
 $('receive').onclick=()=>switchView(false)
-$('drop').onclick=()=>$('file').click()
+const openSource=fileSource(choose)
+$('drop').onclick=openSource
 $('file').onchange=()=>{choose($('file').files[0]);$('file').value=''}
 $('drop').ondragover=e=>{e.preventDefault();$('drop').classList.add('over')}
 $('drop').ondragleave=()=>$('drop').classList.remove('over')

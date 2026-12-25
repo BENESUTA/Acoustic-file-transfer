@@ -138,3 +138,24 @@ dialog summary{font-size:14px;color:var(--blue);margin-bottom:10px}
 }
 @media(max-width:355px){.brand{font-size:20px}.brand svg{width:27px}.fields{grid-template-columns:1fr}.chip{padding:3px 6px}.transfer{padding:14px}.stats b{font-size:14px}.monitorFoot{font-size:10px}.tools button{min-width:26px}}
 #preview img.zoomed{max-width:none}
+
+/* File sources and the microphone review sheet */
+#fileSource{width:min(420px,94%);padding:22px 22px 12px}
+#fileSource button:not(#sourceClose){width:100%;min-height:48px;border-radius:12px}
+#sourceChoices button{justify-content:flex-start;gap:14px;border:1px solid var(--line);padding:12px 14px;text-align:left}
+#sourceChoices button+button,#recordAgain{margin-top:10px}
+#sourceChoices i{padding:10px;border-radius:12px;background:#edf3ff;color:var(--blue)}
+#sourceChoices #recordStart i{background:#ffedf1;color:#c82c4b}
+#sourceChoices button:hover{border-color:#acc7ff;background:#f8faff}
+#sourceChoices button::after{content:"";width:7px;height:7px;border:solid var(--muted);border-width:1.6px 1.6px 0 0;transform:rotate(45deg);margin:0 4px 0 auto}
+#fileSource p{margin:14px 0 10px;line-height:1.7}
+#fileSource #recordError{padding:12px 14px;color:#a51e38;background:#fff1f3;border-radius:10px}
+#sourceCancel{color:var(--muted);margin-top:6px}
+#recordLive,#recordReview{text-align:center}
+#recordTimer{font:600 42px/1.8 var(--mono);letter-spacing:-.04em;background:var(--bg);border-radius:16px}
+#fileSource[data-step=recording] #recordTimer::before{content:"";display:inline-block;width:12px;height:12px;margin:0 13px 6px 0;background:#db2246;border-radius:50%;box-shadow:0 0 0 5px #ffe0e6}
+#recordPlayer{display:block;width:100%;max-width:100%;min-width:0}
+#recordStop{background:#c42b48;color:white}
+@media(max-width:540px){
+ #fileSource{margin:auto auto 0;width:100%;max-width:100%;border-radius:23px 23px 0 0;padding:21px 20px calc(12px + env(safe-area-inset-bottom))}
+}

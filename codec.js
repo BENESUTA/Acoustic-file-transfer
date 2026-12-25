@@ -370,7 +370,8 @@ const module4=(()=>{
 const {crc32}=module3
 
 const T = Object.freeze({START:1,METADATA:2,DATA:3,ACK:4,NACK:5,COMPLETE:6,CONTROL:7})
-const BLOCK=128, LIMIT=32*1024*1024
+const BLOCK=128
+const LIMIT=32*1024*1024
 const viewOf = b => new DataView(b.buffer,b.byteOffset,b.byteLength)
 const equal = (a,b) => a.length===b.length && a.every((v,i)=>v===b[i])
 const hex = b => Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')
@@ -463,7 +464,7 @@ async function restore(meta,data) {
   return data
 }
 
-return {T,BLOCK,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}
+return {T,BLOCK,LIMIT,viewOf,equal,hex,digest,frame,parse,safeName,readMeta,prepare,restore}
 })()
 // workers/codec.js
 const module0=(()=>{

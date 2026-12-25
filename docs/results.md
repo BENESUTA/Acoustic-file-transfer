@@ -66,3 +66,17 @@
 実機間の PC → PC、PC → スマートフォン、スマートフォン → PC、スマートフォン → スマートフォンは全て未測定。試す際はまず短いテキストで向きと音量を調整し、安定・標準・高速の順に、距離、端末名、OS、入力設定の実効値、周囲音、時間、再送数、SHA-256 の一致を記録する。端末を動かす場合や高域を抑制するマイクでは低速設定を推奨する。
 
 [別エンジンの検証](https://github.com/BENESUTA/Acoustic-file-transfer/actions/runs/51767061130) では Playwright の Linux Firefox 153.0 と WebKit 26.5 で、幅 375 px の表示、Service Worker の準備、MediaStreamAudioDestinationNode を仮想入力とする受信、AudioWorklet（44.1 kHz）、SHA-256 一致後の日本語テキスト表示を確認した。実際の OS のマイク権限ダイアログは試していない。WebKit の結果を iOS Safari の実機検証には含めない。
+
+## その場で録音
+
+[録音対応版のブラウザ試験](https://github.com/BENESUTA/Acoustic-file-transfer/actions/runs/51799598513) で、仮想マイクから約 1 秒録音した。試聴プレーヤーの再生位置が進むこと、録音を選択できることを確認した。試聴に使った実際の File のバイト列を仮想音響回線に通し、受信側で SHA-256、ファイル名、MIME、全バイトの一致を確認した。サイズはその実行の値で、実際の録音時間と圧縮方式により変わる。
+
+| Linux 上のブラウザ | 録音方式 | サイズ | 再生・選択・仮想転送 |
+|---|---|---:|---|
+| Chrome 159 | MediaRecorder / M4A | 2,383 B | 合格 |
+| Firefox 153 | MediaRecorder / WebM | 939 B | 合格 |
+| WebKit 26.5 | Web Audio / WAV | 16,392 B | 合格 |
+
+Chrome ではオフライン再読み込み後にマイクの許可拒否を模擬し、再試行、録り直し、キャンセル時のファイル保持、録音の送信開始と停止を検査した。WebKit の Linux ビルドは MediaRecorder が未定義のため WAV で試験した。iOS Safari 実機での AAC 録音、アプリ切り替え時の挙動、端末間の空気伝搬は未検証。
+
+[公開後の HTTPS 試験](https://github.com/BENESUTA/Acoustic-file-transfer/actions/runs/51799598513/job/160140209346) でも、オフライン再読み込み、録音（M4A 2,413 B）、試聴、録り直し、仮想回線での一致と送信開始を確認した。既存の受信・保存、2 タブ間の選択的再送も合格した。
