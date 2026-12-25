@@ -1,0 +1,15 @@
+{
+  "name": "sonora-acoustic-transfer",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "check": "find src tests benchmarks scripts -name '*.js' -print0 | xargs -0 -n1 node --check",
+    "test": "node --test tests/*.test.js",
+    "bench": "node benchmarks/run.js",
+    "build": "node scripts/build.js",
+    "verify": "node scripts/verify.js",
+    "browser": "node tests/browser.js"
+  }
+}
