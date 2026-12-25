@@ -1,3 +1,4 @@
+import {duplex} from './duplex.js'
 import {createRequire} from 'node:module'
 import {createServer} from 'node:http'
 import {mkdirSync,readFileSync,writeFileSync,existsSync} from 'node:fs'
@@ -112,6 +113,7 @@ try {
     await checkInput(page)
     console.log('PASS standalone HTML on file URL')
   }
+  await duplex(context,base,monitor)
   assert.deepEqual(errors,[])
 } catch(e) {
   if(page)console.log((await page.locator('body').innerText()).slice(0,1500),await page.textContent('#actual'))
