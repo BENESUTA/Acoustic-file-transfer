@@ -18,3 +18,55 @@ jobs:
           node-version: 24
       - run: npm ci
       - run: npm run check
+      - run: npm test
+      - run: npm run build && npm run verify
+      - name: Install pinned browser test driver
+        run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - name: Check offline transfer with a virtual microphone
+        run: CHROME_PATH="$(command -v google-chrome)" npm run browser
+      - uses: actions/upload-artifact@v6
+        with:
+          name: Sonora
+          path: dist/
+      - uses: actions/upload-artifact@v6
+        with:
+          name: layouts
+          path: test-results/*.png
+      - uses: actions/upload-pages-artifact@v5
+        if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+        with:
+          path: dist
+  deploy:
+    needs: test
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/configure-pages@v6
+      - name: Publish tested artifact
+        id: deployment
+        uses: actions/deploy-pages@v5
+  live:
+    needs: deploy
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v6
+        with:
+          node-version: 24
+      - run: npm install --no-save --package-lock=false --ignore-scripts playwright@1.62.1
+      - name: Test published HTTPS site, service worker and audio capture
+        run: CHROME_PATH="$(command -v google-chrome)" npm run browser
+        env:
+          SONORA_URL: https://benesuta.github.io/Acoustic-file-transfer/
